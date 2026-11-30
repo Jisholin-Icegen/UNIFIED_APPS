@@ -695,8 +695,10 @@
                     ? "Test simulation"
                     : voiceNavSession
                         ? "Voice navigation"
-                        : callStatus && callStatus.textContent.trim()
-                        || (state === "connecting" ? "Connecting..." : "Listening...");
+                        : state === "connected"
+                            ? "Connected..."
+                            : callStatus && callStatus.textContent.trim()
+                            || (state === "connecting" ? "Connecting..." : "Listening...");
             }
             if (barMicButton) {
                 const muted = !!(micButton && micButton.classList.contains("muted"));
@@ -1970,6 +1972,14 @@
 
         function expandBar() {
             bar.style.transition = "";
+            bar.classList.remove("is-minimized");
+            if (!bar.style.left && !bar.style.top) {
+                bar.style.right = "";
+                bar.style.bottom = "";
+                bar.style.transform = "";
+                resetCollapseTimer();
+                return;
+            }
             const rect = bar.getBoundingClientRect();
             const centerX = rect.left + rect.width / 2;
             const estExpandedWidth = getMaxExpandedWidth();
@@ -1979,7 +1989,6 @@
             bar.style.right = "auto";
             bar.style.bottom = "auto";
             bar.style.transform = "none";
-            bar.classList.remove("is-minimized");
             requestAnimationFrame(() => keepBarInsideViewport());
             resetCollapseTimer();
         }

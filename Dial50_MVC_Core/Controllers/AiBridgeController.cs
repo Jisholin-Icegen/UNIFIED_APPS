@@ -73,9 +73,25 @@ namespace Dial50_MVC_Core.Controllers
             "Food & Dining", "Logistics", "Feedback", "My Requests", "Talk to AI", "Support"
         };
 
-        private static readonly HashSet<string> IgnoredSelectControls = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> IgnoredSelectControls = new(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly Dictionary<string, string> LanguageCodes = new(StringComparer.OrdinalIgnoreCase)
         {
-            "languageSelector", "Choose Your Language"
+            ["english"] = "en",
+            ["chinese"] = "zh",
+            ["mandarin"] = "zh",
+            ["hindi"] = "hi",
+            ["spanish"] = "es",
+            ["french"] = "fr",
+            ["arabic"] = "ar",
+            ["bengali"] = "bn",
+            ["bangla"] = "bn",
+            ["portuguese"] = "pt",
+            ["russian"] = "ru",
+            ["urdu"] = "ur",
+            ["tamil"] = "ta",
+            ["telugu"] = "te",
+            ["malayalam"] = "ml"
         };
 
         private static readonly Regex BlockedLabelRegex = new(
@@ -778,7 +794,7 @@ namespace Dial50_MVC_Core.Controllers
                     if (string.IsNullOrWhiteSpace(sel.Control) || string.IsNullOrWhiteSpace(sel.Value)) continue;
                     var resolved = await WaitForScreenValueAsync(
                         session,
-                        s => ResolveDynamicSelect(s, NormalizeKey(sel.Control), NormalizeKey(sel.Value)),
+                        s => ResolveDynamicSelect(s, NormalizeKey(sel.Control), sel.Value),
                         2000,
                         cancellationToken);
 
@@ -1392,7 +1408,7 @@ namespace Dial50_MVC_Core.Controllers
             return null;
         }
 
-        private static DynamicSelectTarget? ResolveDynamicSelect(string screenJson, string normalizedControl, string normalizedOption)
+        private static DynamicSelectTarget? ResolveDynamicSelect(string screenJson, string normalizedControl, string requestedValue)
         {
             using var doc = JsonDocument.Parse(screenJson);
             foreach (var ctrl in ArrayItems(doc.RootElement, "controls"))
@@ -1405,6 +1421,20 @@ namespace Dial50_MVC_Core.Controllers
                     continue;
 
                 var effectiveControlId = string.IsNullOrEmpty(id) ? lbl : id;
+                var wanted = ToOptionValue(effectiveControlId, requestedValue);
+
+                foreach (var opt in ArrayItems(ctrl, "options"))
+                {
+                    if (ReadBool(opt, "disabled")) continue;
+                    var optVal = ReadString(opt, "value");
+                    var optLbl = CleanLabel(ReadString(opt, "label"), 80);
+                    if (string.Equals(optVal, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(optLbl, wanted, StringComparison.OrdinalIgnoreCase))
+                        return new DynamicSelectTarget(effectiveControlId, optVal);
+                }
+
+                var normalizedOption = NormalizeKey(wanted);
+                if (normalizedOption.Length == 0) continue;
+
                 foreach (var opt in ArrayItems(ctrl, "options"))
                 {
                     if (ReadBool(opt, "disabled")) continue;
@@ -1415,6 +1445,15 @@ namespace Dial50_MVC_Core.Controllers
                 }
             }
             return null;
+        }
+
+        private static string ToOptionValue(string controlId, string requestedValue)
+        {
+            var wanted = requestedValue.Trim();
+            return string.Equals(controlId, "languageSelector", StringComparison.OrdinalIgnoreCase)
+                && LanguageCodes.TryGetValue(wanted, out var code)
+                    ? code
+                    : wanted;
         }
 
         private static string? ResolveFirstOrMatchingField(string screenJson, string? explicitTarget)
@@ -2558,6 +2597,8 @@ namespace Dial50_MVC_Core.Controllers
                     error = "control \"" + controlId + "\" is not on the current screen.";
                     return false;
                 }
+
+                optionValue = ToOptionValue(ReadString(matchedControl, "id"), optionValue);
 
                 var optionFound = false;
                 foreach (var opt in ArrayItems(matchedControl, "options"))

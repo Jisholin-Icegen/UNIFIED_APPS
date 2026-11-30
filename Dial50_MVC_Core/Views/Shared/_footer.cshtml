@@ -510,6 +510,11 @@
         BedContext.go("MyRequests");
     }
 
+    function isMyRequestsOrTracking() {
+        var path = (window.location.pathname || "").toLowerCase().replace(/\/+$/, "");
+        return /\/(myrequests|tracking)(\/|$)/.test(path);
+    }
+
     function openAI(forcePopup) {
         closeFabMenu();
         if (IN_UNIFIED_FRAME) return;
@@ -519,6 +524,23 @@
         var userId = bc.bedId || (typeof window.getWidgetUserId === "function" ? window.getWidgetUserId() : null);
         if (!bc.bedInfo && !userId) {
             console.warn("[voice] no BedInfo or bedId");
+            return;
+        }
+
+        if (!IS_HOME_HOST && isMyRequestsOrTracking()) {
+            try {
+                sessionStorage.setItem("autoStartCall", "1");
+                sessionStorage.setItem("autoStartPopup", "1");
+            } catch (e) { }
+
+            if (window.BedContext && typeof window.BedContext.go === "function") {
+                BedContext.go("Home", { autoStartCall: "1", autoStartPopup: "1" });
+            } else {
+                var q = new URLSearchParams(window.location.search);
+                q.set("autoStartCall", "1");
+                q.set("autoStartPopup", "1");
+                window.location.href = "/Home?" + q.toString();
+            }
             return;
         }
 
@@ -540,7 +562,10 @@
             }
 
             var bar = document.getElementById("unifiedAiFloatingBar");
-            if (bar) bar.hidden = false;
+            if (bar) {
+                bar.hidden = false;
+                bar.classList.remove("is-minimized");
+            }
 
             if (startingCall) openFoodOrderingForCall();
         }).catch(function (err) {

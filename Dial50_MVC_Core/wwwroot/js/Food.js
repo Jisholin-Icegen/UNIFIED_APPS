@@ -1,5 +1,4 @@
-﻿
-let servicesData = [];
+﻿let servicesData = [];
 let lastSyncTimestamp = new Date();
 const modal = document.getElementById("modalOverlay");
 const modalTitle = document.getElementById("modalTitle");
@@ -481,8 +480,8 @@ function getCartItemRowHtml(item, isStandalone = false) {
     <div class="rv-card" id="card-${sid}">
             <div class="rv-img ${hasPhoto ? 'has-photo' : 'no-photo'}">
                 ${hasPhoto
-                        ? `<img src="${img}" alt="" onerror="this.outerHTML='<i class=\\'fa-solid fa-utensils rv-ph\\'></i>'; " />`
-                        : `<i class="fa-solid fa-utensils rv-ph"></i>`}
+            ? `<img src="${img}" alt="" onerror="this.outerHTML='<i class=\\'fa-solid fa-utensils rv-ph\\'></i>'; " />`
+            : `<i class="fa-solid fa-utensils rv-ph"></i>`}
                 <span class="rv-diet-dot ${d.cls}"><i class="fa-solid ${d.icon}"></i></span>
             </div>
             <div class="rv-body">
@@ -1078,7 +1077,7 @@ function loadOrdersDashboard(roomNo) {
                         menuChanged: item.menuChanged,
                         menuChangeReason: item.menuChangeReason,
                         oldMenu: item.oldMenu || "",
-                        status: item.status 
+                        status: item.status
                     });
                 });
 
@@ -1550,7 +1549,7 @@ function RemoveDefaultPreference(itemId) {
         async load(lang) {
             if (this.cache[lang]) return this.cache[lang];
             try {
-                const res = await fetch(`${LOCALE_BASE}${lang}.json`, { cache: 'force-cache' });
+                const res = await fetch(`${LOCALE_BASE}${lang}.json`, { cache: 'no-cache' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 this.cache[lang] = await res.json();
             } catch (e) {
@@ -1567,7 +1566,7 @@ function RemoveDefaultPreference(itemId) {
 
     async function loadManifest() {
         try {
-            const res = await fetch(`${LOCALE_BASE}languages.json`, { cache: 'force-cache' });
+            const res = await fetch(`${LOCALE_BASE}languages.json`, { cache: 'no-cache' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const list = await res.json();
             window.LANGUAGES = list.map(l => ({ code: l.code, label: l.label }));

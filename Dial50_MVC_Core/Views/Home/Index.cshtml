@@ -1995,12 +1995,16 @@
         var params = new URLSearchParams(window.location.search);
         var autoStart = params.get("autoStartCall") === "1"
                      || sessionStorage.getItem("autoStartCall") === "1";
+        var autoPopup = params.get("autoStartPopup") === "1"
+                     || sessionStorage.getItem("autoStartPopup") === "1";
 
-        if (autoStart) {
+        if (autoPopup) {
+            sessionStorage.setItem("autoStartPopup", "1");
+        }
+        if (autoStart && !autoPopup) {
             document.documentElement.setAttribute("data-autostart", "pending");
         }
     })();
-
 </script>
 
 <div class="app-wrapper">
@@ -2950,6 +2954,8 @@
             var params = new URLSearchParams(window.location.search);
             var autoStart = params.get("autoStartCall") === "1"
                          || sessionStorage.getItem("autoStartCall") === "1";
+            var autoPopup = params.get("autoStartPopup") === "1"
+                         || sessionStorage.getItem("autoStartPopup") === "1";
 
             if (!autoStart) {
                 document.documentElement.removeAttribute("data-autostart");
@@ -2957,6 +2963,7 @@
             }
 
             sessionStorage.removeItem("autoStartCall");
+            sessionStorage.removeItem("autoStartPopup");
 
             var attempts = 0;
             var tryStart = setInterval(function () {
@@ -2974,7 +2981,12 @@
                         return;
                     }
 
-                     acquireScreenWakeLock();
+                    acquireScreenWakeLock();
+
+                    if (autoPopup) {
+                        document.body.setAttribute("data-call-presentation", "minimized");
+                    }
+
                     if (typeof window.setState === "function") {
                         window.setState("connecting");
                     } else {
@@ -2987,8 +2999,30 @@
 
                     window.connectToAvatarBackend();
 
+                    if (autoPopup) {
+                        var applyPopupBar = function () {
+                            document.body.setAttribute("data-call-presentation", "minimized");
+                            if (window.UnifiedAIHost && typeof window.UnifiedAIHost.minimizeCall === "function") {
+                                window.UnifiedAIHost.minimizeCall();
+                            }
+                            var bar = document.getElementById("unifiedAiFloatingBar");
+                            if (bar) {
+                                bar.hidden = false;
+                                bar.classList.remove("is-minimized");
+                                bar.style.left = "";
+                                bar.style.top = "";
+                                bar.style.right = "";
+                                bar.style.bottom = "";
+                                bar.style.transform = "";
+                            }
+                        };
+                        applyPopupBar();
+                        setTimeout(applyPopupBar, 250);
+                    }
+
                     var url = new URL(window.location.href);
                     url.searchParams.delete("autoStartCall");
+                    url.searchParams.delete("autoStartPopup");
                     window.history.replaceState({}, "", url.toString());
 
                     document.documentElement.removeAttribute("data-autostart");
@@ -3002,6 +3036,7 @@
                 }
             }, 100);
         });
+
 
         document.addEventListener("DOMContentLoaded", function () {
             loadLastSeenTaskId();

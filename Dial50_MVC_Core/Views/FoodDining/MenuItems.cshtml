@@ -357,7 +357,7 @@
                 </div>`;
             });
         }
-                    $("#menuGrid").html(defaultSectionHtml + menuHtml);
+                    $("#menuGrid").html((defaultSectionHtml + menuHtml) || '<div class="no-diet-match">No items available.</div>');
                     applyDietFilter();
                     LoadCartFromDatabase();
                 },

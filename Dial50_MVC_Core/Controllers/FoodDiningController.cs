@@ -172,20 +172,13 @@ namespace Dial50_MVC_Core.Controllers
 
             if (!string.IsNullOrWhiteSpace(vendor))
             {
-                var allItems = result.MenuItems.Concat(result.Recommendations).ToList();
-                if (allItems.Count > 0 && allItems.All(item => string.IsNullOrWhiteSpace(item.Vendor)))
-                {
-                    return Problem(
-                        statusCode: StatusCodes.Status501NotImplemented,
-                        title: "Vendor filtering is unavailable",
-                        detail: "The food-menu procedure does not return vendor data. Update SP_GETMENUDETAILSFORFOODORDER to include MenuMaster.Vendor.");
-                }
+                var selectedVendor = vendor.Trim();
 
                 result.MenuItems = result.MenuItems
-                    .Where(item => string.Equals(item.Vendor, vendor.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .Where(item => string.Equals(item.Vendor?.Trim(), selectedVendor, StringComparison.OrdinalIgnoreCase))
                     .ToList();
                 result.Recommendations = result.Recommendations
-                    .Where(item => string.Equals(item.Vendor, vendor.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .Where(item => string.Equals(item.Vendor?.Trim(), selectedVendor, StringComparison.OrdinalIgnoreCase))
                     .ToList();
             }
 
