@@ -96,6 +96,10 @@ namespace Dial50_MVC_Core.Controllers
 
         private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
 
+        private static readonly Regex TenantIdRegex = new(@"^[A-Za-z0-9_\-+/=]{1,64}$", RegexOptions.Compiled);
+
+        private static readonly string[] TenantQueryKeys = { "tenant_id", "tenantId", "XTenantID", "X-Tenant-ID" };
+
         private const string UnconfirmedRule = "Not confirmed by the system. Do not tell the patient the order or request was placed. Check confirmations or the screen first.";
         private const string ConfirmedRule = "Confirmed by the system. It is safe to tell the patient it was placed.";
 
@@ -142,7 +146,6 @@ namespace Dial50_MVC_Core.Controllers
         public async Task BedWebSocket(
             string bedId,
             [FromQuery(Name = "api_key")] string? apiKey,
-            [FromQuery(Name = "tenant_id")] string? tenantId,
             CancellationToken cancellationToken)
         {
             if (!HttpContext.WebSockets.IsWebSocketRequest)
@@ -150,7 +153,13 @@ namespace Dial50_MVC_Core.Controllers
                 HttpContext.Response.StatusCode = 400;
                 return;
             }
-            if (!IsValidWebSocketApiKey(apiKey) || !IsValidWebSocketTenantId(tenantId))
+            if (!IsValidWebSocketApiKey(apiKey))
+            {
+                HttpContext.Response.StatusCode = 401;
+                return;
+            }
+            var tenant = ReadTenant();
+            if (tenant == null)
             {
                 HttpContext.Response.StatusCode = 401;
                 return;
@@ -160,6 +169,7 @@ namespace Dial50_MVC_Core.Controllers
                 HttpContext.Response.StatusCode = 400;
                 return;
             }
+            bedId = ScopedBed(tenant, bedId);
 
             var ws = await HttpContext.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
             {
@@ -168,7 +178,7 @@ namespace Dial50_MVC_Core.Controllers
             using (ws)
             {
                 var connId = Guid.NewGuid().ToString("N");
-                var bucket = AgentSockets.GetOrAdd(bedId.Trim(), _ => new ConcurrentDictionary<string, WebSocket>());
+                var bucket = AgentSockets.GetOrAdd(bedId, _ => new ConcurrentDictionary<string, WebSocket>());
                 bucket[connId] = ws;
 
                 try
@@ -309,6 +319,13 @@ namespace Dial50_MVC_Core.Controllers
                 return;
             }
 
+            var tenant = ReadTenant();
+            if (tenant == null)
+            {
+                HttpContext.Response.StatusCode = 401;
+                return;
+            }
+
             var session = _bridge.GetOrCreate(sessionId);
             if (session == null)
             {
@@ -358,6 +375,7 @@ namespace Dial50_MVC_Core.Controllers
                         {
                             var bId = Trim(ReadString(root, "bed_id"), 64);
                             if (string.IsNullOrEmpty(bId)) bId = Trim(bedId, 64);
+                            if (!string.IsNullOrEmpty(bId)) bId = ScopedBed(tenant, bId);
                             var dId = Trim(ReadString(root, "device_id"), 64);
                             if (string.IsNullOrEmpty(dId)) dId = Trim(deviceId, 64);
                             var callActive = ReadBool(root, "call_active");
@@ -444,8 +462,9 @@ namespace Dial50_MVC_Core.Controllers
             [FromQuery(Name = "limit")] int? limit,
             [FromQuery(Name = "include_items")] bool includeItems)
         {
-            var denied = RequireApiKey();
+            var denied = RequireAccess(out var tenant);
             if (denied != null) return denied;
+            bedId = ScopedBed(tenant, bedId);
 
             var session = ResolveBedSession(bedId);
             if (session == null) return NotFound(new Dictionary<string, object> { ["error"] = "No device has published a screen for bed_id " + bedId + " yet." });
@@ -455,8 +474,9 @@ namespace Dial50_MVC_Core.Controllers
         [HttpGet("bed/{bedId}/confirmations")]
         public IActionResult BedConfirmations(string bedId, [FromQuery(Name = "after_seq")] long? afterSeq)
         {
-            var denied = RequireApiKey();
+            var denied = RequireAccess(out var tenant);
             if (denied != null) return denied;
+            bedId = ScopedBed(tenant, bedId);
 
             var session = ResolveBedSession(bedId);
             if (session == null) return NotFound(new Dictionary<string, object> { ["error"] = "No device has published a screen for bed_id " + bedId + " yet." });
@@ -474,8 +494,9 @@ namespace Dial50_MVC_Core.Controllers
         [RequestSizeLimit(65536)]
         public async Task<IActionResult> BedActions(string bedId, [FromBody] AiActionsPost? body, CancellationToken cancellationToken)
         {
-            var denied = RequireApiKey();
+            var denied = RequireAccess(out var tenant);
             if (denied != null) return denied;
+            bedId = ScopedBed(tenant, bedId);
 
             AiBridgeSession? session = null;
             if (body != null && AiBridgeService.IsValidSessionId(body.SessionId))
@@ -500,13 +521,14 @@ namespace Dial50_MVC_Core.Controllers
         [RequestSizeLimit(65536)]
         public async Task<IActionResult> RunIntent([FromBody] AiRunIntentPost? body, CancellationToken cancellationToken)
         {
-            var denied = RequireApiKey();
+            var denied = RequireAccess(out var tenant);
             if (denied != null) return denied;
 
             if (body == null || string.IsNullOrWhiteSpace(body.BedId))
                 return BadRequest(new Dictionary<string, object> { ["error"] = "bed_id is required." });
 
-            var session = ResolveBedSession(body.BedId.Trim());
+            body.BedId = ScopedBed(tenant, body.BedId);
+            var session = ResolveBedSession(body.BedId);
             if (session == null)
                 return NotFound(new Dictionary<string, object> { ["error"] = "No active session found for bed_id " + body.BedId });
 
@@ -1134,11 +1156,15 @@ namespace Dial50_MVC_Core.Controllers
             if (body == null || body.Screen.ValueKind != JsonValueKind.Object)
                 return BadRequest(new Dictionary<string, object> { ["error"] = "screen must be a JSON object." });
 
+            var tenant = ReadTenant();
+            if (tenant == null) return Unauthorized(new Dictionary<string, object> { ["error"] = "Missing or invalid tenant_id in URL." });
+
             var session = _bridge.GetOrCreate(sessionId);
             if (session == null) return StatusCode(429, new Dictionary<string, object> { ["error"] = "Too many open sessions." });
 
+            var scopedBed = string.IsNullOrWhiteSpace(body.BedId) ? "" : ScopedBed(tenant, body.BedId);
             var prevVersion = _bridge.GetScreenVersion(session);
-            _bridge.UpdateScreen(session, Trim(body.BedId, 64), Trim(body.DeviceId, 64), body.CallActive, body.Screen);
+            _bridge.UpdateScreen(session, Trim(scopedBed, 64), Trim(body.DeviceId, 64), body.CallActive, body.Screen);
             var newVersion = _bridge.GetScreenVersion(session);
             if (newVersion != prevVersion && !string.IsNullOrWhiteSpace(session.BedId))
             {
@@ -1322,6 +1348,7 @@ namespace Dial50_MVC_Core.Controllers
             }
             return null;
         }
+
         private static DynamicNavTarget? FindDynamicRouteOrAction(string screenJson, string normalizedQuery)
         {
             if (string.IsNullOrEmpty(normalizedQuery)) return null;
@@ -1870,28 +1897,39 @@ namespace Dial50_MVC_Core.Controllers
             return a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
         }
 
-        private bool IsValidWebSocketTenantId(string? suppliedQueryTenant)
+        private string? ReadTenant()
         {
-            var expected = _config["AiBridge:TenantId"]?.Trim();
-            if (string.IsNullOrWhiteSpace(expected)) return _env.IsDevelopment();
+            foreach (var key in TenantQueryKeys)
+            {
+                if (!Request.Query.TryGetValue(key, out var values) || values.Count != 1) continue;
 
-            var supplied = "";
-            if (Request.Headers.TryGetValue("X-Tenant-ID", out var headerValues) && headerValues.Count == 1)
-            {
-                supplied = headerValues[0]?.Trim() ?? "";
+                var fromUrl = (values[0] ?? "").Replace(' ', '+');
+                return TenantIdRegex.IsMatch(fromUrl) ? fromUrl : null;
             }
-            if (string.IsNullOrEmpty(supplied))
+
+            if (Request.Headers.TryGetValue("X-Tenant-ID", out var headers) && headers.Count == 1)
             {
-                supplied = suppliedQueryTenant?.Trim() ?? "";
+                var fromHeader = headers[0]?.Trim() ?? "";
+                return TenantIdRegex.IsMatch(fromHeader) ? fromHeader : null;
             }
-            return SecretEquals(expected, supplied);
+
+            return null;
         }
 
-        private static bool SecretEquals(string expected, string supplied)
+        private static string ScopedBed(string tenant, string bedId) => tenant + ":" + bedId.Trim();
+
+        private IActionResult? RequireAccess(out string tenant)
         {
-            var a = Encoding.UTF8.GetBytes(expected);
-            var b = Encoding.UTF8.GetBytes(supplied);
-            return a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
+            tenant = "";
+            var denied = CheckApiKey();
+            if (denied != null) return denied;
+
+            var found = ReadTenant();
+            if (found == null)
+                return Unauthorized(new Dictionary<string, object> { ["error"] = "Missing or invalid tenant_id in URL." });
+
+            tenant = found;
+            return null;
         }
 
         private AiBridgeSession? ResolveBedSession(string bedId)
@@ -2271,24 +2309,6 @@ namespace Dial50_MVC_Core.Controllers
         {
             await Response.WriteAsync("id: " + evt.Id + "\nevent: " + evt.Type + "\ndata: " + evt.Json + "\n\n", cancellationToken);
             await Response.Body.FlushAsync(cancellationToken);
-        }
-
-        private IActionResult? RequireApiKey() => CheckApiKey() ?? CheckTenantId();
-
-        private IActionResult? CheckTenantId()
-        {
-            var expected = _config["AiBridge:TenantId"]?.Trim();
-            if (string.IsNullOrWhiteSpace(expected))
-            {
-                if (_env.IsDevelopment()) return null;
-                return StatusCode(503, new Dictionary<string, object> { ["error"] = "AiBridge:TenantId is not configured on the server." });
-            }
-
-            if (Request.Headers.TryGetValue("X-Tenant-ID", out var headerValues) && headerValues.Count == 1
-                && SecretEquals(expected, headerValues[0]?.Trim() ?? ""))
-                return null;
-
-            return Unauthorized(new Dictionary<string, object> { ["error"] = "Invalid or missing X-Tenant-ID." });
         }
 
         private IActionResult? CheckApiKey()

@@ -299,9 +299,15 @@ async function fetchToken() {
     if (speed !== undefined && speed !== null && !isNaN(speed)) payload.speed = speed;
 
     try {
+        var headers = { "Content-Type": "application/json" };
+        var tenantId = window.BedContext && typeof window.BedContext.getTenantId === "function"
+            ? window.BedContext.getTenantId()
+            : null;
+        if (tenantId) headers["X-Tenant-ID"] = tenantId;
+
         var res = await fetch(BACKEND_HTTP + "/token", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: headers,
             body: JSON.stringify(payload)
         });
         if (!res.ok) {
@@ -343,8 +349,30 @@ var FAREWELL_REGEX = /(^|[^\p{L}\p{M}])(bye|byee|bye-bye|goodbye|good\s+bye|alvi
 var FAREWELL_REASON_REGEX = /bye|farewell|user[\s_-]*(ended|requested|hang)/i;
 var farewellHeardAt = { user: 0, assistant: 0 };
 var spokenText = { user: "", assistant: "" };
+var FAREWELL_END_DELAY_MS = 2500;
+var FAREWELL_INTERRUPT_DELAY_MS = 6000;
+var farewellEndTimer = null;
+
+function cancelFarewellEnd() {
+    clearTimeout(farewellEndTimer);
+    farewellEndTimer = null;
+}
+
+function scheduleFarewellEnd(delayMs) {
+    cancelFarewellEnd();
+    var generation = callSessionGeneration;
+    farewellEndTimer = setTimeout(function () {
+        if (generation !== callSessionGeneration || !callSessionActive) return;
+        if (audioContext && nextPlayTime > audioContext.currentTime) {
+            scheduleFarewellEnd((nextPlayTime - audioContext.currentTime) * 1000 + FAREWELL_END_DELAY_MS);
+            return;
+        }
+        endChat("remote-ended");
+    }, delayMs);
+}
 
 function resetFarewell() {
+    cancelFarewellEnd();
     farewellHeardAt = { user: 0, assistant: 0 };
     spokenText = { user: "", assistant: "" };
 }
@@ -370,7 +398,15 @@ function trackFarewell(msg, kind) {
         farewellHeardAt[role] = Date.now();
     } else if (kind !== "delta") {
         farewellHeardAt[role] = 0;
-        if (role === "user") farewellHeardAt.assistant = 0;
+        if (role === "user") {
+            farewellHeardAt.assistant = 0;
+            cancelFarewellEnd();
+        }
+    }
+
+    if (role === "assistant") {
+        if (FAREWELL_REGEX.test(text.slice(-80))) scheduleFarewellEnd(FAREWELL_END_DELAY_MS);
+        else cancelFarewellEnd();
     }
 }
 
@@ -864,7 +900,7 @@ function flushPendingVoiceMessages(socket) {
 async function connectToAvatarBackend() {
     if (!body) body = document.body;
     if (!body || !["connecting", "connected"].includes(body.getAttribute("data-state"))
-        || connectionInProgress || (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN))) {
+        || connectionInProgress || (callSessionActive && serverEnding) || (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN))) {
         return;
     }
 
@@ -977,6 +1013,7 @@ async function connectToAvatarBackend() {
                 case "input_audio_buffer.speech_started":
                     flushPlayback();
                     setCallStatus("listening");
+                    if (farewellEndTimer) scheduleFarewellEnd(FAREWELL_INTERRUPT_DELAY_MS);
                     break;
 
                 case "user_speaking":
@@ -1037,6 +1074,7 @@ async function connectToAvatarBackend() {
                     break;
 
                 case "call_ended": {
+                    serverEnding = true;
                     serverEndReason = String(msg.reason || "");
                     console.warn("[voice] server sent call_ended" + (serverEndReason ? ": " + serverEndReason : ""));
                     var remainingMs = audioContext
@@ -1044,8 +1082,8 @@ async function connectToAvatarBackend() {
                         : 0;
                     clearTimeout(serverEndTimer);
                     serverEndTimer = setTimeout(function () {
-                        if (ws !== socket || !callSessionActive) return;
-                        endChat(isGoodbyeEnding(serverEndReason) ? "remote-ended" : "disconnected");
+                        if (sessionGeneration !== callSessionGeneration || !callSessionActive) return;
+                        endChat("remote-ended");
                     }, remainingMs + 300);
                     break;
                 }
@@ -1196,6 +1234,7 @@ function endChat(finalStatus) {
     clearTimeout(statusTransitionTimer);
     clearTimeout(serverEndTimer);
     clearTimeout(queueFlushTimer);
+    cancelFarewellEnd();
     connectionTimeoutTimer = null;
     statusTransitionTimer = null;
     serverEndTimer = null;

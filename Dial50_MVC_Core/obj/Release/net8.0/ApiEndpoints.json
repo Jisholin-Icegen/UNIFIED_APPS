@@ -104,11 +104,6 @@
         "Name": "api_key",
         "Type": "System.String",
         "IsRequired": false
-      },
-      {
-        "Name": "tenant_id",
-        "Type": "System.String",
-        "IsRequired": false
       }
     ],
     "ReturnTypes": [
