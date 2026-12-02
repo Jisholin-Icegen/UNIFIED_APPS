@@ -1039,8 +1039,13 @@ async function connectToAvatarBackend() {
 
                 case "video.play":
                 case "video.stop":
+                case "video_request":
+                case "open_video":
+                case "play_video":
                     window.dispatchEvent(new CustomEvent("voice-agent:app-action", {
-                        detail: Object.assign({}, msg, { action: msg.type })
+                        detail: Object.assign({}, msg, {
+                            action: msg.type === "video.stop" ? "video.stop" : "video.play"
+                        })
                     }));
                     break;
 

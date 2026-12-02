@@ -1,0 +1,1808 @@
+﻿@{
+    Layout = null;
+    ViewData["Title"] = "Family Portal - Food & Dining";
+    var serverPatientName = ViewBag.PatientName as string ?? "";
+    var serverRoomBed = ViewBag.RoomBed as string ?? "";
+    var serverRoomNumber = ViewBag.RoomNumber as string ?? "";
+    var serverAllergies = ViewBag.Allergies as string ?? "";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/fontawesome/css/all.min.css" />
+    <style>
+        :root {
+            --fp-blue-start: #0083b0;
+            --fp-blue-end: #0066cc;
+            --fp-teal: #00897b;
+            --fp-bg: #f5f7fa;
+            --fp-card: #ffffff;
+            --fp-text: #0f172a;
+            --fp-muted: #64748b;
+            --fp-border: #e2e8f0;
+        }
+
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0 0 110px 0;
+            background-color: var(--fp-bg);
+            color: var(--fp-text);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .fp-header {
+            background: linear-gradient(90deg, var(--fp-blue-start) 0%, var(--fp-blue-end) 100%);
+            color: #ffffff;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            box-shadow: 0 2px 10px rgba(0, 102, 204, 0.18);
+            width: 100%;
+        }
+
+        .fp-header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .fp-back-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            border: none;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .fp-header h1 {
+            margin: 0 0 3px 0;
+            font-size: 19px;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .fp-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.92);
+        }
+
+            .fp-meta span {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                min-width: 0;
+            }
+
+        .fp-cart-top-btn {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: none;
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .fp-cart-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .fp-toast {
+            position: fixed;
+            top: 74px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 11px 16px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+            display: none;
+            align-items: center;
+            gap: 9px;
+            font-size: 13.5px;
+            font-weight: 600;
+            z-index: 60;
+            max-width: calc(100% - 24px);
+        }
+
+            .fp-toast i {
+                color: #0f172a;
+                font-size: 15px;
+                flex-shrink: 0;
+            }
+
+        .fp-container {
+            width: 100%;
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 16px 12px;
+        }
+
+        @@media (min-width: 768px) {
+            .fp-container {
+                padding: 22px 24px;
+            }
+        }
+
+        .fp-view {
+            display: none;
+            width: 100%;
+        }
+
+            .fp-view.active {
+                display: block;
+                animation: fpFade 0.2s ease;
+            }
+
+        @@keyframes fpFade {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fp-card {
+            background: var(--fp-card);
+            border: 1px solid var(--fp-border);
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            margin-bottom: 14px;
+            width: 100%;
+        }
+
+        .fp-welcome-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .fp-heart-box {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #ecfdf5;
+            color: #0d9488;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 19px;
+            flex-shrink: 0;
+        }
+
+        .fp-welcome-top h2 {
+            margin: 0 0 2px 0;
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .fp-welcome-top p {
+            margin: 0;
+            font-size: 13px;
+            color: var(--fp-muted);
+        }
+
+        .fp-allergy-box {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            display: none;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .fp-billing-note {
+            margin: 0;
+            font-size: 13px;
+            color: var(--fp-muted);
+        }
+
+        .fp-order-cta {
+            background: linear-gradient(95deg, var(--fp-teal) 0%, var(--fp-blue-end) 100%);
+            border-radius: 18px;
+            padding: 20px 18px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            cursor: pointer;
+            margin-bottom: 14px;
+            box-shadow: 0 8px 20px rgba(0, 119, 204, 0.2);
+            transition: transform 0.15s ease;
+            width: 100%;
+        }
+
+            .fp-order-cta:active {
+                transform: scale(0.985);
+            }
+
+            .fp-order-cta i {
+                font-size: 22px;
+                width: 36px;
+                text-align: center;
+                flex-shrink: 0;
+            }
+
+            .fp-order-cta h3 {
+                margin: 0 0 3px 0;
+                font-size: 17px;
+                font-weight: 700;
+            }
+
+            .fp-order-cta p {
+                margin: 0;
+                font-size: 13px;
+                color: rgba(255, 255, 255, 0.9);
+            }
+
+        .fp-track-cta {
+            background: var(--fp-card);
+            border: 1px solid var(--fp-border);
+            border-radius: 18px;
+            padding: 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            transition: transform 0.15s ease;
+            width: 100%;
+        }
+
+            .fp-track-cta:active {
+                transform: scale(0.985);
+            }
+
+            .fp-track-cta i {
+                font-size: 20px;
+                width: 36px;
+                text-align: center;
+                color: var(--fp-muted);
+                flex-shrink: 0;
+            }
+
+            .fp-track-cta h3 {
+                margin: 0 0 3px 0;
+                font-size: 16.5px;
+                font-weight: 700;
+            }
+
+            .fp-track-cta p {
+                margin: 0;
+                font-size: 13px;
+                color: var(--fp-muted);
+            }
+
+        .fp-cats {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 6px;
+            margin-bottom: 14px;
+            scrollbar-width: none;
+            width: 100%;
+        }
+
+            .fp-cats::-webkit-scrollbar {
+                display: none;
+            }
+
+        .fp-cat-btn {
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: 1px solid var(--fp-border);
+            background: #ffffff;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+            .fp-cat-btn.active {
+                background: var(--fp-teal);
+                border-color: var(--fp-teal);
+                color: #ffffff;
+            }
+
+        .fp-menu-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            width: 100%;
+        }
+
+        @@media (min-width: 768px) {
+            .fp-menu-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 18px;
+            }
+        }
+
+        @@media (min-width: 1100px) {
+            .fp-menu-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        .fp-menu-card {
+            background: #ffffff;
+            border: 1px solid #eef2f6;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .fp-img-wrap {
+            position: relative;
+            height: 122px;
+            background: #fef3e7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        @@media (min-width: 768px) {
+            .fp-img-wrap {
+                height: 142px;
+            }
+        }
+
+        .fp-img-wrap.has-photo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .fp-img-wrap.no-photo img {
+            width: 58%;
+            height: 74%;
+            object-fit: contain;
+        }
+
+        .fp-price-pill {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 3;
+            background: #ffffff;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 20px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+        }
+
+        .fp-top-right-badges {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            max-width: calc(100% - 62px);
+        }
+
+        .fp-kcal-pill {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+            font-family: ui-monospace, Consolas, monospace;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 7px;
+            white-space: nowrap;
+        }
+
+        .fp-diet-pill {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            padding: 2px 6px;
+            border-radius: 7px;
+            border: 1px solid;
+            white-space: nowrap;
+        }
+
+            .fp-diet-pill.vegan {
+                background: #ccfbf1;
+                color: #0f766e;
+                border-color: #5eead4;
+            }
+
+            .fp-diet-pill.veg {
+                background: #dcfce7;
+                color: #15803d;
+                border-color: #86efac;
+            }
+
+            .fp-diet-pill.nonveg {
+                background: #fee2e2;
+                color: #b91c1c;
+                border-color: #fca5a5;
+            }
+
+        .fp-card-body {
+            padding: 11px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        @@media (min-width: 768px) {
+            .fp-card-body {
+                padding: 14px;
+            }
+        }
+
+        .fp-menu-title {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+
+        .fp-menu-desc {
+            margin: 0;
+            font-size: 11.5px;
+            color: var(--fp-muted);
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .fp-allergen-chip {
+            display: inline-block;
+            align-self: flex-start;
+            width: fit-content;
+            max-width: 100%;
+            background: #fff1f2;
+            color: #be123c;
+            border: 1px solid #fecdd3;
+            border-radius: 20px;
+            padding: 2px 8px;
+            font-size: 9.5px;
+            font-weight: 700;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .fp-card-footer {
+            margin-top: auto;
+            padding-top: 9px;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .fp-nutrition-btn {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            padding: 5px 8px;
+            border-radius: 20px;
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+            .fp-nutrition-btn:hover {
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+
+        .fp-add-btn {
+            background: #10b981;
+            color: #ffffff;
+            border: none;
+            border-radius: 20px;
+            padding: 5px 10px;
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            box-shadow: 0 3px 8px rgba(16, 185, 129, 0.25);
+        }
+
+        .fp-qty-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #f0fdf4;
+            border: 1px solid #10b981;
+            padding: 2px 3px;
+            border-radius: 20px;
+            flex-shrink: 0;
+        }
+
+            .fp-qty-box button {
+                width: 21px;
+                height: 21px;
+                border-radius: 50%;
+                border: none;
+                background: #10b981;
+                color: #ffffff;
+                font-weight: 800;
+                font-size: 12px;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0;
+            }
+
+                .fp-qty-box button.minus {
+                    background: #ffffff;
+                    color: #059669;
+                    border: 1px solid #d1fae5;
+                }
+
+            .fp-qty-box span {
+                font-weight: 700;
+                font-size: 11.5px;
+                color: #059669;
+                min-width: 12px;
+                text-align: center;
+            }
+
+        .fp-nutri-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 80;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+        }
+
+        .fp-nutri-modal {
+            background: #ffffff;
+            width: 100%;
+            max-width: 420px;
+            border-radius: 24px;
+            padding: 20px;
+            position: relative;
+            max-height: 88vh;
+            overflow-y: auto;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+        }
+
+        .fp-nutri-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fp-nutri-pill {
+            display: inline-block;
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fde68a;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 4px 11px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            letter-spacing: 0.4px;
+        }
+
+        .fp-nutri-title {
+            margin: 0 0 2px 0;
+            padding-right: 36px;
+            font-size: 21px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .fp-nutri-sub {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 16px;
+            letter-spacing: 0.5px;
+        }
+
+        .fp-nutri-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .fp-nutri-box {
+            padding: 11px 4px;
+            border-radius: 14px;
+            text-align: center;
+            border: 1px solid transparent;
+            min-width: 0;
+        }
+
+            .fp-nutri-box.cal {
+                background: #fffbeb;
+                border-color: #fef3c7;
+            }
+
+            .fp-nutri-box.pro {
+                background: #eff6ff;
+                border-color: #dbeafe;
+            }
+
+            .fp-nutri-box.carb {
+                background: #f0fdf4;
+                border-color: #dcfce7;
+            }
+
+            .fp-nutri-box.fat {
+                background: #faf5ff;
+                border-color: #f3e8ff;
+            }
+
+            .fp-nutri-box.sod {
+                background: #fdf2f8;
+                border-color: #fce7f3;
+            }
+
+            .fp-nutri-box.sug {
+                background: #fff1f2;
+                border-color: #ffe4e6;
+            }
+
+        .fp-nutri-lbl {
+            font-size: 9px;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            letter-spacing: 0.3px;
+        }
+
+        .fp-nutri-val {
+            font-family: ui-monospace, Consolas, monospace;
+            font-size: 15px;
+            font-weight: 800;
+        }
+
+        .fp-nutri-box.cal .fp-nutri-lbl, .fp-nutri-box.cal .fp-nutri-val {
+            color: #d97706;
+        }
+
+        .fp-nutri-box.pro .fp-nutri-lbl, .fp-nutri-box.pro .fp-nutri-val {
+            color: #0284c7;
+        }
+
+        .fp-nutri-box.carb .fp-nutri-lbl, .fp-nutri-box.carb .fp-nutri-val {
+            color: #059669;
+        }
+
+        .fp-nutri-box.fat .fp-nutri-lbl, .fp-nutri-box.fat .fp-nutri-val {
+            color: #4f46e5;
+        }
+
+        .fp-nutri-box.sod .fp-nutri-lbl, .fp-nutri-box.sod .fp-nutri-val {
+            color: #9333ea;
+        }
+
+        .fp-nutri-box.sug .fp-nutri-lbl, .fp-nutri-box.sug .fp-nutri-val {
+            color: #e11d48;
+        }
+
+        .fp-nutri-sec {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+        }
+
+        .fp-nutri-sec-title {
+            font-size: 11px;
+            font-weight: 800;
+            color: #475569;
+            margin-bottom: 6px;
+            letter-spacing: 0.4px;
+        }
+
+        .fp-nutri-sec-text {
+            font-size: 13px;
+            color: #334155;
+            line-height: 1.45;
+        }
+
+        .fp-allergen-warn-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fff1f2;
+            color: #be123c;
+            border: 1px solid #fecdd3;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .fp-nutri-footer {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .fp-nutri-timer {
+            font-size: 12px;
+            color: #64748b;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .fp-nutri-done {
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            padding: 9px 18px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .fp-cart-item-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+            .fp-cart-item-row:last-child {
+                border-bottom: none;
+            }
+
+        .fp-cart-thumb {
+            position: relative;
+            width: 58px;
+            height: 58px;
+            border-radius: 12px;
+            background: #fef3e7;
+            flex-shrink: 0;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .fp-cart-thumb.has-photo img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+
+            .fp-cart-thumb.no-photo img {
+                width: 62%;
+                height: 74%;
+                object-fit: contain;
+            }
+
+        .fp-cart-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .fp-cart-item-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--fp-text);
+            margin-bottom: 2px;
+            word-break: break-word;
+        }
+
+        .fp-cart-item-unit {
+            font-size: 12.5px;
+            color: var(--fp-muted);
+        }
+
+        .fp-cart-item-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .fp-field-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--fp-text);
+            margin-bottom: 10px;
+        }
+
+        .fp-input {
+            width: 100%;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 15px;
+            font-family: inherit;
+            color: var(--fp-text);
+            outline: none;
+        }
+
+        .fp-textarea {
+            width: 100%;
+            min-height: 92px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 15px;
+            font-family: inherit;
+            color: var(--fp-text);
+            resize: vertical;
+            outline: none;
+        }
+
+        .fp-bill-banner {
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+        }
+
+            .fp-bill-banner strong {
+                display: block;
+                font-size: 14.5px;
+                color: #0f172a;
+                margin-bottom: 3px;
+            }
+
+            .fp-bill-banner span {
+                font-size: 13px;
+                color: #0f766e;
+            }
+
+        .fp-total-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+            .fp-total-header span {
+                font-size: 17px;
+                font-weight: 700;
+            }
+
+            .fp-total-header strong {
+                font-size: 20px;
+                font-weight: 800;
+                color: var(--fp-teal);
+            }
+
+        .fp-submit-order-btn {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 14px 18px;
+            background: #80cbc4;
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+            .fp-submit-order-btn.ready {
+                background: var(--fp-teal);
+            }
+
+        .fp-track-card {
+            background: #ffffff;
+            border: 1px solid var(--fp-border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            margin-bottom: 12px;
+        }
+
+        .fp-track-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .fp-order-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 13px;
+            color: var(--fp-muted);
+        }
+
+        .fp-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .fp-badge-confirmed {
+            background: #eff6ff;
+            color: #2563eb;
+            border: 1px solid #bfdbfe;
+        }
+
+        .fp-badge-progress {
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+        }
+
+        .fp-dish-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .fp-qty-pill {
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+
+        .fp-dish-name {
+            font-size: 15px;
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        .fp-order-time {
+            font-size: 12.5px;
+            color: #94a3b8;
+        }
+
+        .fp-cart-bar {
+            position: fixed;
+            bottom: 14px;
+            left: 12px;
+            right: 12px;
+            max-width: 1032px;
+            margin: 0 auto;
+            background: var(--fp-teal);
+            color: #ffffff;
+            border-radius: 14px;
+            padding: 14px 16px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 14.5px;
+            font-weight: 700;
+            box-shadow: 0 10px 24px rgba(0, 137, 123, 0.28);
+            cursor: pointer;
+            z-index: 50;
+            border: none;
+            white-space: nowrap;
+        }
+
+        .fp-expired {
+            display: none;
+            text-align: center;
+            padding: 64px 20px;
+        }
+    </style>
+</head>
+<body>
+    <header class="fp-header">
+        <div class="fp-header-left">
+            <button type="button" id="fpBackBtn" class="fp-back-btn" onclick="fpHandleBack()" aria-label="Back">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <div style="min-width:0;">
+                <h1 id="fpTitle">Family Portal</h1>
+                <div class="fp-meta">
+                    <span><i class="fa-regular fa-user"></i> <span id="fpPatientName">@serverPatientName</span></span>
+                    <span>&bull;</span>
+                    <span><i class="fa-solid fa-location-dot"></i> <span id="fpRoomNo">@(string.IsNullOrWhiteSpace(serverRoomBed) ? serverRoomNumber : serverRoomBed)</span></span>
+                </div>
+            </div>
+        </div>
+        <button type="button" id="fpTopCartBtn" class="fp-cart-top-btn" onclick="fpSwitchView('cart')" aria-label="Cart" style="display:none;">
+            <i class="fa-solid fa-cart-shopping"></i>
+            <span id="fpTopCartBadge" class="fp-cart-badge">0</span>
+        </button>
+    </header>
+
+    <div id="fpToast" class="fp-toast">
+        <i class="fa-solid fa-circle-check"></i>
+        <span id="fpToastText"></span>
+    </div>
+
+    <main class="fp-container">
+        <div id="fpExpired" class="fp-expired">
+            <i class="fa-solid fa-clock-rotate-left" style="font-size:44px;color:#94a3b8;margin-bottom:14px;"></i>
+            <h2>Link Expired</h2>
+            <p style="color:#64748b;">This family ordering link has expired. Please scan a new QR code from the patient's screen.</p>
+        </div>
+
+        <section id="fpViewHome" class="fp-view active">
+            <div class="fp-card">
+                <div class="fp-welcome-top">
+                    <div class="fp-heart-box">
+                        <i class="fa-regular fa-heart"></i>
+                    </div>
+                    <div>
+                        <h2>Welcome, Family</h2>
+                        <p id="fpWelcomeSub">Order meals for @serverPatientName</p>
+                    </div>
+                </div>
+
+                <div id="fpAllergyBox" class="fp-allergy-box">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span id="fpAllergyText"></span>
+                </div>
+
+                <p class="fp-billing-note">All orders are billed to the patient's hospital account.</p>
+            </div>
+
+            <div class="fp-order-cta" onclick="fpSwitchView('order')">
+                <i class="fa-solid fa-utensils"></i>
+                <div>
+                    <h3>Order Food</h3>
+                    <p>Browse the visitor menu and order now</p>
+                </div>
+            </div>
+
+            <div class="fp-track-cta" onclick="fpSwitchView('track')">
+                <i class="fa-solid fa-truck"></i>
+                <div>
+                    <h3>Track Orders</h3>
+                    <p id="fpActiveOrdersText">0 active orders</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="fpViewOrder" class="fp-view">
+            <div class="fp-cats" id="fpCats"></div>
+            <div id="fpMenuList" class="fp-menu-grid"></div>
+        </section>
+
+        <section id="fpViewCart" class="fp-view">
+            <div class="fp-card" id="fpCartItemsCard"></div>
+
+            <div class="fp-card">
+                <label for="fpFamilyMemberName" class="fp-field-label">Your Name</label>
+                <input type="text" id="fpFamilyMemberName" class="fp-input" placeholder="e.g. Mom, Dad, Spouse" />
+            </div>
+
+            <div class="fp-card">
+                <label for="fpSpecialInstructions" class="fp-field-label">Special Instructions (optional)</label>
+                <textarea id="fpSpecialInstructions" class="fp-textarea" placeholder="Any special requests..."></textarea>
+            </div>
+
+            <div class="fp-bill-banner">
+                <strong>Billed to Patient's Hospital Account</strong>
+                <span id="fpBillAccountNote">Charges will appear on the patient's hospital bill at discharge.</span>
+            </div>
+
+            <div class="fp-card">
+                <div class="fp-total-header">
+                    <span>Total</span>
+                    <strong id="fpCartPageTotal">$0.00</strong>
+                </div>
+                <button type="button" id="fpPlaceOrderBtn" class="fp-submit-order-btn" onclick="fpSubmitOrder()">Place Order</button>
+            </div>
+        </section>
+
+        <section id="fpViewTrack" class="fp-view">
+            <div id="fpTrackList"></div>
+        </section>
+    </main>
+
+    <div id="fpNutriModal" class="fp-nutri-overlay" onclick="if(event.target===this) fpCloseNutrition()">
+        <div class="fp-nutri-modal">
+            <button type="button" class="fp-nutri-close" onclick="fpCloseNutrition()">&#10005;</button>
+            <div id="fpNutriContent"></div>
+            <div class="fp-nutri-footer">
+                <span class="fp-nutri-timer"><i class="fa-solid fa-hourglass-half"></i> Auto-dismisses in <strong id="fpNutriCountdown">20</strong>s</span>
+                <button type="button" class="fp-nutri-done" onclick="fpCloseNutrition()">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <button type="button" id="fpCartBar" class="fp-cart-bar" onclick="fpSwitchView('cart')">
+        <i class="fa-solid fa-cart-shopping"></i>
+        <span id="fpCartBarText">View Cart - 0 items - $0.00</span>
+    </button>
+
+    <script>
+        var fpCtx = {
+            bedId: '',
+            patientName: '@serverPatientName',
+            roomNo: '@(string.IsNullOrWhiteSpace(serverRoomBed) ? serverRoomNumber : serverRoomBed)',
+            allergies: '@serverAllergies'
+        };
+
+        var fpMenu = [];
+        var fpMeals = [];
+        var fpOrders = [];
+        var fpCart = {};
+        var fpActiveCat = 'All';
+        var fpCurrentView = 'home';
+        var fpToastTimer = null;
+        var fpNutriTimeout = null;
+        var fpNutriInterval = null;
+
+        function decodeBase64Utf8(str) {
+            var binary = atob(decodeURIComponent(str));
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return new TextDecoder().decode(bytes);
+        }
+
+        function fpShowToast(msg) {
+            var toast = document.getElementById('fpToast');
+            var text = document.getElementById('fpToastText');
+            if (!toast || !text) return;
+            text.textContent = msg;
+            toast.style.display = 'flex';
+            clearTimeout(fpToastTimer);
+            fpToastTimer = setTimeout(function () {
+                toast.style.display = 'none';
+            }, 2200);
+        }
+
+        function fpRenderPatientHeader() {
+            var displayName = fpCtx.patientName || '';
+            var rawRoom = fpCtx.roomNo || '';
+            var displayRoom = rawRoom
+                ? (/^room\b/i.test(rawRoom) ? rawRoom : 'Room ' + rawRoom)
+                : (fpCtx.bedId ? 'Bed ' + fpCtx.bedId : '');
+
+            document.getElementById('fpPatientName').textContent = displayName;
+            document.getElementById('fpRoomNo').textContent = displayRoom;
+            document.getElementById('fpWelcomeSub').textContent = displayName ? ('Order meals for ' + displayName) : '';
+            document.getElementById('fpBillAccountNote').textContent = displayName ? ('Charges will appear on ' + displayName + "'s hospital bill at discharge.") : '';
+
+            var allergyBox = document.getElementById('fpAllergyBox');
+            var allergyText = document.getElementById('fpAllergyText');
+            if (fpCtx.allergies && fpCtx.allergies.trim() !== '') {
+                var formatted = fpCtx.allergies.split(',').map(function (a) { return a.trim(); }).filter(Boolean).join(', ');
+                allergyText.textContent = 'Patient allergies: ' + formatted;
+                allergyBox.style.display = 'flex';
+            } else {
+                allergyBox.style.display = 'none';
+            }
+        }
+
+        function fpInitContext() {
+            var params = new URLSearchParams(window.location.search);
+            var queryBed = params.get('bedId') || params.get('BedInfo') || '';
+            var token = params.get('token');
+
+            if (queryBed) fpCtx.bedId = queryBed;
+
+            if (token) {
+                try {
+                    var parsed = JSON.parse(decodeBase64Utf8(token));
+                    if (parsed.exp && Date.now() > Number(parsed.exp)) {
+                        document.getElementById('fpViewHome').classList.remove('active');
+                        document.getElementById('fpExpired').style.display = 'block';
+                        return false;
+                    }
+                    if (parsed.bedId) fpCtx.bedId = parsed.bedId;
+                    if (parsed.patientName && !fpCtx.patientName) fpCtx.patientName = parsed.patientName;
+                    if (parsed.roomNo && !fpCtx.roomNo) fpCtx.roomNo = parsed.roomNo;
+                    if (parsed.allergies && !fpCtx.allergies) fpCtx.allergies = parsed.allergies;
+                } catch (e) { }
+            }
+
+            fpRenderPatientHeader();
+            return true;
+        }
+
+        async function fpHydrateLivePatientAndData() {
+            var roomLookup = fpCtx.roomNo || fpCtx.bedId;
+            if (roomLookup) {
+                try {
+                    var pRes = await fetch('/FoodDining/GetPatientInfo?roomNo=' + encodeURIComponent(roomLookup));
+                    if (pRes.ok) {
+                        var pData = await pRes.json();
+                        if (pData) {
+                            if (pData.patientName || pData.PatientName) fpCtx.patientName = pData.patientName || pData.PatientName;
+                            if (pData.roomBed || pData.RoomBed || pData.roomNumber || pData.RoomNumber) {
+                                fpCtx.roomNo = pData.roomBed || pData.RoomBed || pData.roomNumber || pData.RoomNumber;
+                            }
+                            if (pData.allergies || pData.Allergies) fpCtx.allergies = pData.allergies || pData.Allergies;
+                            fpRenderPatientHeader();
+                        }
+                    }
+                } catch (e) { }
+            }
+
+            try {
+                var mRes = await fetch('/FoodDining/GetMealTypes');
+                if (mRes.ok) {
+                    var mealData = await mRes.json();
+                    if (Array.isArray(mealData)) {
+                        fpMeals = mealData;
+                    }
+                }
+            } catch (e) { }
+
+            await fpLoadVisitorMenu();
+            await fpLoadOrders();
+        }
+
+        function fpBuildMealTabs(meals) {
+            var uniqueMeals = [];
+            meals.forEach(function (name) {
+                if (name && !uniqueMeals.some(function (x) { return x.toLowerCase() === name.toLowerCase(); })) {
+                    uniqueMeals.push(name);
+                }
+            });
+
+            var catsHtml = '<button type="button" class="fp-cat-btn ' + (fpActiveCat === 'All' ? 'active' : '') + '" onclick="fpFilterCat(\'All\', this)">All</button>';
+            uniqueMeals.forEach(function (mealName) {
+                var isAct = fpActiveCat.toLowerCase() === mealName.toLowerCase();
+                catsHtml += '<button type="button" class="fp-cat-btn ' + (isAct ? 'active' : '') + '" onclick="fpFilterCat(\'' + mealName.replace(/'/g, "\\'") + '\', this)">' + mealName + '</button>';
+            });
+            document.getElementById('fpCats').innerHTML = catsHtml;
+        }
+
+        async function fpLoadVisitorMenu() {
+            var targetRoom = fpCtx.roomNo || fpCtx.bedId;
+            if (!targetRoom) return;
+
+            var mealList = fpMeals.length
+                ? fpMeals.map(function (m) { return m.categoryName || m.CategoryName || ''; }).filter(Boolean)
+                : [];
+
+            var combined = [];
+            var discoveredMeals = mealList.slice();
+
+            for (var i = 0; i < mealList.length; i++) {
+                var mealName = mealList[i];
+                try {
+                    var url = '/FoodDining/GetMenuDetails?orderType=visitor&mealType=' + encodeURIComponent(mealName)
+                        + '&pRoom=' + encodeURIComponent(targetRoom)
+                        + '&servingTime=';
+                    var res = await fetch(url);
+                    if (res.ok) {
+                        var data = await res.json();
+                        var rows = (data && data.menuItems) ? data.menuItems : [];
+                        rows.forEach(function (item) {
+                            var id = item.id || item.Id;
+                            var itemMeal = item.mealTiming || item.MealTiming || item.categoryName || item.CategoryName || mealName;
+                            if (itemMeal && !discoveredMeals.some(function (m) { return m.toLowerCase() === String(itemMeal).toLowerCase(); })) {
+                                discoveredMeals.push(String(itemMeal));
+                            }
+                            if (!combined.some(function (x) { return String(x.id) === String(id); })) {
+                                var dRaw = String(item.dietaryType || item.DietaryType || '').toLowerCase();
+                                var dietCls = 'veg';
+                                var dietLbl = 'VEG';
+                                if (dRaw.indexOf('non') >= 0) {
+                                    dietCls = 'nonveg';
+                                    dietLbl = 'NON-VEG';
+                                } else if (dRaw.indexOf('vegan') >= 0) {
+                                    dietCls = 'vegan';
+                                    dietLbl = 'VEGAN';
+                                }
+
+                                combined.push({
+                                    id: id,
+                                    name: item.foodName || item.FoodName || '',
+                                    desc: item.description || item.Description || '',
+                                    price: Number(item.price || item.Price || 0),
+                                    calories: item.calories || item.Calories || '0',
+                                    protein: item.protein || item.Protein || '0',
+                                    carbs: item.carbs || item.Carbs || '0',
+                                    totalFat: item.totalFat || item.TotalFat || '0',
+                                    sodium: item.sodium || item.Sodium || '0',
+                                    sugar: item.sugar || item.Sugar || '0',
+                                    ingredients: item.ingredients || item.Ingredients || '',
+                                    dietCls: dietCls,
+                                    dietLbl: dietLbl,
+                                    imagePath: item.imagePath || item.ImagePath || '',
+                                    category: String(itemMeal),
+                                    allergen: item.allergens || item.Allergens || ''
+                                });
+                            }
+                        });
+                    }
+                } catch (e) { }
+            }
+
+            fpBuildMealTabs(discoveredMeals);
+            fpMenu = combined;
+            if (fpCurrentView === 'order') {
+                fpRenderMenu();
+            }
+        }
+
+        async function fpLoadOrders() {
+            var targetRoom = fpCtx.roomNo || fpCtx.bedId;
+            if (!targetRoom) return;
+
+            try {
+                var res = await fetch('/FoodDining/GetMyOrdersDashboard?roomNo=' + encodeURIComponent(targetRoom));
+                if (res.ok) {
+                    var data = await res.json();
+                    var recent = (data && data.recentOrders) ? data.recentOrders : [];
+                    var visitorRows = recent.filter(function (o) {
+                        return String(o.orderType || o.OrderType || '').toLowerCase() === 'visitor';
+                    });
+                    var sourceRows = visitorRows.length ? visitorRows : recent;
+                    fpOrders = sourceRows.map(function (o) {
+                        return {
+                            id: o.orderId || o.OrderId || '',
+                            qty: o.quantity || o.Quantity || 1,
+                            name: o.itemName || o.ItemName || '',
+                            status: o.status || o.Status || '',
+                            time: o.createdOn || o.CreatedOn || ''
+                        };
+                    });
+                    fpUpdateOrderCount();
+                    if (fpCurrentView === 'track') {
+                        fpRenderOrders();
+                    }
+                }
+            } catch (e) { }
+        }
+
+        function fpHandleBack() {
+            if (fpCurrentView === 'cart') {
+                fpSwitchView('order');
+            } else {
+                fpSwitchView('home');
+            }
+        }
+
+        function fpSwitchView(view) {
+            fpCurrentView = view;
+            document.querySelectorAll('.fp-view').forEach(function (el) { el.classList.remove('active'); });
+            var backBtn = document.getElementById('fpBackBtn');
+            var title = document.getElementById('fpTitle');
+            var topCartBtn = document.getElementById('fpTopCartBtn');
+
+            if (view === 'home') {
+                document.getElementById('fpViewHome').classList.add('active');
+                backBtn.style.display = 'none';
+                topCartBtn.style.display = 'none';
+                title.textContent = 'Family Portal';
+            } else if (view === 'order') {
+                document.getElementById('fpViewOrder').classList.add('active');
+                backBtn.style.display = 'flex';
+                topCartBtn.style.display = 'inline-flex';
+                title.textContent = 'Order Food';
+                fpRenderMenu();
+            } else if (view === 'cart') {
+                document.getElementById('fpViewCart').classList.add('active');
+                backBtn.style.display = 'flex';
+                topCartBtn.style.display = 'none';
+                title.textContent = 'Your Cart';
+                fpRenderCartPage();
+            } else if (view === 'track') {
+                document.getElementById('fpViewTrack').classList.add('active');
+                backBtn.style.display = 'flex';
+                topCartBtn.style.display = 'none';
+                title.textContent = 'Order Tracking';
+                fpRenderOrders();
+            }
+
+            fpUpdateCartUI();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function fpFilterCat(cat, btn) {
+            fpActiveCat = cat;
+            document.querySelectorAll('.fp-cat-btn').forEach(function (el) { el.classList.remove('active'); });
+            btn.classList.add('active');
+            fpRenderMenu();
+        }
+
+        function fpOpenNutrition(itemId) {
+            var item = fpMenu.find(function (m) { return String(m.id) === String(itemId); });
+            if (!item) return;
+
+            clearTimeout(fpNutriTimeout);
+            clearInterval(fpNutriInterval);
+
+            var mealLabel = String(item.category || '').toUpperCase();
+            var html = '<span class="fp-nutri-pill">' + mealLabel + '</span>' +
+                '<h2 class="fp-nutri-title">' + item.name + '</h2>' +
+                '<div class="fp-nutri-sub">' + mealLabel + '</div>' +
+                '<div class="fp-nutri-grid">' +
+                '<div class="fp-nutri-box cal"><div class="fp-nutri-lbl">Calories</div><div class="fp-nutri-val">' + (item.calories || '0') + ' kcal</div></div>' +
+                '<div class="fp-nutri-box pro"><div class="fp-nutri-lbl">Protein</div><div class="fp-nutri-val">' + (item.protein || '0') + 'g</div></div>' +
+                '<div class="fp-nutri-box carb"><div class="fp-nutri-lbl">Carbs</div><div class="fp-nutri-val">' + (item.carbs || '0') + 'g</div></div>' +
+                '<div class="fp-nutri-box fat"><div class="fp-nutri-lbl">Total Fat</div><div class="fp-nutri-val">' + (item.totalFat || '0') + 'g</div></div>' +
+                '<div class="fp-nutri-box sod"><div class="fp-nutri-lbl">Sodium</div><div class="fp-nutri-val">' + (item.sodium || '0') + 'mg</div></div>' +
+                '<div class="fp-nutri-box sug"><div class="fp-nutri-lbl">Sugar</div><div class="fp-nutri-val">' + (item.sugar || '0') + 'g</div></div>' +
+                '</div>' +
+                '<div class="fp-nutri-sec"><div class="fp-nutri-sec-title"><i class="fa-solid fa-seedling" style="color:#16a34a;"></i> INGREDIENTS</div><div class="fp-nutri-sec-text">' + (item.ingredients || item.desc || '') + '</div></div>' +
+                '<div class="fp-nutri-sec"><div class="fp-nutri-sec-title"><i class="fa-solid fa-shield-halved" style="color:#0284c7;"></i> ALLERGENS &amp; DIETARY FLAGS</div><div class="fp-nutri-sec-text">' +
+                (item.allergen ? ('<span class="fp-allergen-warn-badge"><i class="fa-solid fa-triangle-exclamation"></i> Contains: ' + item.allergen + '</span>') : '') +
+                '</div></div>';
+
+            document.getElementById('fpNutriContent').innerHTML = html;
+            document.getElementById('fpNutriModal').style.display = 'flex';
+
+            var sec = 20;
+            var cdEl = document.getElementById('fpNutriCountdown');
+            if (cdEl) cdEl.textContent = sec;
+
+            fpNutriInterval = setInterval(function () {
+                sec--;
+                if (cdEl) cdEl.textContent = Math.max(0, sec);
+                if (sec <= 0) fpCloseNutrition();
+            }, 1000);
+
+            fpNutriTimeout = setTimeout(fpCloseNutrition, 20000);
+        }
+
+        function fpCloseNutrition() {
+            clearTimeout(fpNutriTimeout);
+            clearInterval(fpNutriInterval);
+            document.getElementById('fpNutriModal').style.display = 'none';
+        }
+
+        function fpRenderMenu() {
+            var list = document.getElementById('fpMenuList');
+            var items = fpActiveCat === 'All'
+                ? fpMenu
+                : fpMenu.filter(function (m) { return (m.category || '').toLowerCase() === fpActiveCat.toLowerCase(); });
+
+            if (!items.length) {
+                list.innerHTML = '<div class="fp-card" style="grid-column:1/-1;text-align:center;color:#64748b;"></div>';
+                return;
+            }
+
+            list.innerHTML = items.map(function (item) {
+                var safeId = String(item.id).replace(/'/g, "\\'");
+                var qty = fpCart[item.id] || 0;
+                var hasPhoto = item.imagePath && !/defaultfood/i.test(item.imagePath);
+                var imgSrc = hasPhoto ? item.imagePath : '/images/defaultfood.png';
+                var imgCls = hasPhoto ? 'has-photo' : 'no-photo';
+
+                var ctrl = qty === 0
+                    ? '<button type="button" class="fp-add-btn" onclick="fpChangeQty(\'' + safeId + '\', 1)">+ Add</button>'
+                    : '<div class="fp-qty-box"><button type="button" class="minus" onclick="fpChangeQty(\'' + safeId + '\', -1)">-</button><span>' + qty + '</span><button type="button" onclick="fpChangeQty(\'' + safeId + '\', 1)">+</button></div>';
+
+                return '<div class="fp-menu-card">' +
+                    '<div class="fp-img-wrap ' + imgCls + '">' +
+                    '<img src="' + imgSrc + '" alt="' + item.name + '" onerror="this.src=\'/images/defaultfood.png\'; this.parentElement.classList.remove(\'has-photo\'); this.parentElement.classList.add(\'no-photo\');" />' +
+                    '<span class="fp-price-pill">$' + Number(item.price || 0).toFixed(2) + '</span>' +
+                    '<div class="fp-top-right-badges">' +
+                    '<span class="fp-kcal-pill">' + (item.calories || '0') + ' kcal</span>' +
+                    '<span class="fp-diet-pill ' + item.dietCls + '">' + item.dietLbl + '</span>' +
+                    '</div></div>' +
+                    '<div class="fp-card-body">' +
+                    '<h4 class="fp-menu-title">' + item.name + '</h4>' +
+                    '<p class="fp-menu-desc">' + item.desc + '</p>' +
+                    (item.allergen ? '<span class="fp-allergen-chip">Contains: ' + item.allergen + '</span>' : '') +
+                    '<div class="fp-card-footer">' +
+                    '<button type="button" class="fp-nutrition-btn" onclick="fpOpenNutrition(\'' + safeId + '\')">Nutrition</button>' +
+                    ctrl +
+                    '</div></div></div>';
+            }).join('');
+        }
+
+        function fpChangeQty(id, delta) {
+            var item = fpMenu.find(function (m) { return String(m.id) === String(id); });
+            var next = (fpCart[id] || 0) + delta;
+            if (next <= 0) delete fpCart[id];
+            else fpCart[id] = next;
+
+            if (delta > 0 && item && item.name) {
+                fpShowToast('Added ' + item.name);
+            }
+
+            if (fpCurrentView === 'order') fpRenderMenu();
+            if (fpCurrentView === 'cart') fpRenderCartPage();
+            fpUpdateCartUI();
+        }
+
+        function fpUpdateCartUI() {
+            var count = 0;
+            var total = 0;
+
+            Object.keys(fpCart).forEach(function (id) {
+                var item = fpMenu.find(function (m) { return String(m.id) === String(id); });
+                if (item) {
+                    count += fpCart[id];
+                    total += Number(item.price || 0) * fpCart[id];
+                }
+            });
+
+            var badge = document.getElementById('fpTopCartBadge');
+            if (badge) {
+                if (count > 0) {
+                    badge.textContent = count;
+                    badge.style.display = 'inline-flex';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+
+            var bar = document.getElementById('fpCartBar');
+            var barText = document.getElementById('fpCartBarText');
+            if (bar && barText) {
+                if (count > 0 && fpCurrentView === 'order') {
+                    barText.textContent = 'View Cart - ' + count + (count === 1 ? ' item' : ' items') + ' - $' + total.toFixed(2);
+                    bar.style.display = 'flex';
+                } else {
+                    bar.style.display = 'none';
+                }
+            }
+
+            var pageTotal = document.getElementById('fpCartPageTotal');
+            if (pageTotal) {
+                pageTotal.textContent = '$' + total.toFixed(2);
+            }
+
+            var submitBtn = document.getElementById('fpPlaceOrderBtn');
+            if (submitBtn) {
+                submitBtn.classList.toggle('ready', count > 0);
+            }
+        }
+
+        function fpRenderCartPage() {
+            var card = document.getElementById('fpCartItemsCard');
+            var ids = Object.keys(fpCart);
+
+            if (!ids.length) {
+                card.innerHTML = '<div style="text-align:center;color:#64748b;padding:12px 0;"></div>';
+                fpUpdateCartUI();
+                return;
+            }
+
+            card.innerHTML = ids.map(function (id) {
+                var item = fpMenu.find(function (m) { return String(m.id) === String(id); });
+                if (!item) return '';
+                var safeId = String(item.id).replace(/'/g, "\\'");
+                var qty = fpCart[id];
+                var unitPrice = Number(item.price || 0);
+                var hasPhoto = item.imagePath && !/defaultfood/i.test(item.imagePath);
+                var imgSrc = hasPhoto ? item.imagePath : '/images/defaultfood.png';
+                var imgCls = hasPhoto ? 'has-photo' : 'no-photo';
+
+                return '<div class="fp-cart-item-row">' +
+                    '<div class="fp-cart-thumb ' + imgCls + '">' +
+                    '<img src="' + imgSrc + '" alt="' + item.name + '" onerror="this.src=\'/images/defaultfood.png\'; this.parentElement.classList.remove(\'has-photo\'); this.parentElement.classList.add(\'no-photo\');" />' +
+                    '</div>' +
+                    '<div class="fp-cart-item-info">' +
+                    '<div class="fp-cart-item-title">' + item.name + '</div>' +
+                    '<div class="fp-cart-item-unit">$' + unitPrice.toFixed(2) + ' each</div>' +
+                    '</div>' +
+                    '<div class="fp-cart-item-right">' +
+                    '<div class="fp-qty-box">' +
+                    '<button type="button" class="minus" onclick="fpChangeQty(\'' + safeId + '\', -1)">-</button>' +
+                    '<span>' + qty + '</span>' +
+                    '<button type="button" onclick="fpChangeQty(\'' + safeId + '\', 1)">+</button>' +
+                    '</div>' +
+                    '</div></div>';
+            }).join('');
+
+            fpUpdateCartUI();
+        }
+
+        async function fpSubmitOrder() {
+            var targetRoom = fpCtx.roomNo || fpCtx.bedId;
+            var ids = Object.keys(fpCart);
+            if (!ids.length || !targetRoom) return;
+
+            var memberName = (document.getElementById('fpFamilyMemberName').value || '').trim();
+            var notes = (document.getElementById('fpSpecialInstructions').value || '').trim();
+            var combinedNotes = [memberName ? ('Family: ' + memberName) : '', notes].filter(Boolean).join(' | ');
+
+            for (var i = 0; i < ids.length; i++) {
+                var id = ids[i];
+                var item = fpMenu.find(function (m) { return String(m.id) === String(id); });
+                if (!item) continue;
+
+                await fetch('/FoodDining/SaveCartItem', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        RoomNo: targetRoom,
+                        ItemId: Number(item.id) || 0,
+                        ItemName: item.name,
+                        ItemDesc: item.desc,
+                        Quantity: fpCart[id],
+                        OrderType: 'visitor',
+                        MealType: item.category || '',
+                        Calories: 0,
+                        Price: item.price || 0,
+                        DietaryType: ''
+                    })
+                });
+            }
+
+            var todayIso = new Date().toISOString().split('T')[0];
+            var formData = new URLSearchParams();
+            formData.append('roomNo', targetRoom);
+            formData.append('specialInstruction', combinedNotes);
+            formData.append('orddate', todayIso);
+            formData.append('isPreorder', '0');
+            formData.append('Calories', '0');
+
+            var submitRes = await fetch('/FoodDining/SubmitOrder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData.toString()
+            });
+
+            if (submitRes.ok) {
+                var result = await submitRes.json();
+                if (result && result.success) {
+                    fpCart = {};
+                    document.getElementById('fpFamilyMemberName').value = '';
+                    document.getElementById('fpSpecialInstructions').value = '';
+                    fpUpdateCartUI();
+                    await fpLoadOrders();
+                    fpSwitchView('track');
+                }
+            }
+        }
+
+        function fpUpdateOrderCount() {
+            var el = document.getElementById('fpActiveOrdersText');
+            if (el) el.textContent = fpOrders.length + ' active orders';
+        }
+
+        function fpRenderOrders() {
+            var list = document.getElementById('fpTrackList');
+            if (!fpOrders.length) {
+                list.innerHTML = '<div class="fp-card" style="text-align:center;color:#64748b;"></div>';
+                return;
+            }
+
+            list.innerHTML = fpOrders.map(function (o) {
+                var lower = (o.status || '').toLowerCase();
+                var badgeClass = (lower === 'ready' || lower === 'assembling' || lower === 'delivered') ? 'fp-badge-progress' : 'fp-badge-confirmed';
+                var iconClass = (lower === 'ready' || lower === 'assembling' || lower === 'delivered') ? 'fa-solid fa-cube' : 'fa-regular fa-circle-check';
+
+                return '<div class="fp-track-card">' +
+                    '<div class="fp-track-top">' +
+                    '<span class="fp-order-code">' + o.id + '</span>' +
+                    '<span class="fp-badge ' + badgeClass + '"><i class="' + iconClass + '"></i> ' + o.status + '</span>' +
+                    '</div>' +
+                    '<div class="fp-dish-line">' +
+                    '<span class="fp-qty-pill">' + o.qty + '</span>' +
+                    '<span class="fp-dish-name">' + o.name + '</span>' +
+                    '</div>' +
+                    '<div class="fp-order-time">' + o.time + '</div>' +
+                    '</div>';
+            }).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (!fpInitContext()) return;
+            fpHydrateLivePatientAndData();
+        });
+    </script>
+</body>
+</html>

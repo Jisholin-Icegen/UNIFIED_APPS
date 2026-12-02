@@ -6,6 +6,24 @@
 <link rel="stylesheet" href="~/fontawesome/css/all.min.css" />
 <link rel="stylesheet" href="~/css/Food.css">
 
+<script>
+    window.addEventListener("load", function () {
+        var q = new URLSearchParams(window.location.search);
+        var shouldAuto = q.get("autoStartCall") === "1"
+            || sessionStorage.getItem("autoStartCall") === "1";
+        if (!shouldAuto) return;
+        try {
+            sessionStorage.removeItem("autoStartCall");
+            sessionStorage.removeItem("autoStartPopup");
+        } catch (e) { }
+        q.delete("autoStartCall");
+        q.delete("autoStartPopup");
+        if (typeof window.openAI === "function") {
+            window.openAI(true);
+        }
+    }, { once: true });
+</script>
+
 <div class="app-wrapper">
 
     <partial name="_header"></partial>

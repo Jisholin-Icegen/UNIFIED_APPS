@@ -412,7 +412,7 @@
     }
 
     function GoToCurrentRequest() {
-        BedContext.go('CurrentRequests/Index', { FromLoc: 'Logisitics' });
+        BedContext.go('CurrentRequests/Index', { FromLoc: 'Logistics' });
     }
 
     document.addEventListener("DOMContentLoaded", function () {
@@ -432,7 +432,7 @@
         });
     });
 
-    window.__taskTypesRequest = fetch('/Logisitics/GetTaskTypes', { cache: 'no-store' })
+    window.__taskTypesRequest = fetch('/Logistics/GetTaskTypes', { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .catch(function () { return []; });
 </script>

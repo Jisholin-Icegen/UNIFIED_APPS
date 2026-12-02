@@ -473,7 +473,6 @@ function getCartItemRowHtml(item, isStandalone = false) {
     const priceBlock = (isVisitor && price > 0) ? `
         <div class="rv-price">
             <span class="rv-unit">$${price.toFixed(2)} each</span>
-            <span class="rv-line" id="row-price-${sid}">$${(price * item.quantity).toFixed(2)}</span>
         </div>` : '';
 
     return `
@@ -1645,3 +1644,176 @@ function RemoveDefaultPreference(itemId) {
 
     window.i18nReady = bootstrapI18n();
 })();
+
+
+
+window.selectedRatings = window.selectedRatings || {};
+window.isOrderingDisabled = typeof window.isOrderingDisabled !== 'undefined' ? window.isOrderingDisabled : false;
+var currentFamilyShareUrl = '';
+var familyQrCodeInstance = null;
+
+function buildFamilyPortalUrl() {
+    var ctx = (window.BedContext && typeof window.BedContext.get === 'function')
+        ? window.BedContext.get()
+        : {};
+    var queryBed = new URLSearchParams(window.location.search).get('BedInfo')
+        || new URLSearchParams(window.location.search).get('bedId')
+        || '';
+    var bedId = ctx.bedId || sessionStorage.getItem('BedId') || queryBed || '';
+    var patientName = ctx.patientName || sessionStorage.getItem('PatientName') || '';
+    var roomNo = ctx.roomBed || ctx.roomNumber || sessionStorage.getItem('RoomBed') || sessionStorage.getItem('RoomNumber') || getRoomBed() || '';
+    var allergies = ctx.allergies || sessionStorage.getItem('Allergies') || '';
+    var expiresAt = Date.now() + (72 * 60 * 60 * 1000);
+
+    var payload = JSON.stringify({
+        bedId: bedId,
+        patientName: patientName,
+        roomNo: roomNo,
+        allergies: allergies,
+        exp: expiresAt
+    });
+
+    var token = btoa(unescape(encodeURIComponent(payload)));
+    var url = new URL('/FoodDining/FamilyPortal', window.location.origin);
+    if (bedId) url.searchParams.set('bedId', bedId);
+    url.searchParams.set('token', token);
+
+    return {
+        url: url.toString(),
+        patientName: patientName || 'Patient'
+    };
+}
+
+function openFamilyQrModal() {
+    var info = buildFamilyPortalUrl();
+    currentFamilyShareUrl = info.url;
+
+    var nameEl = document.getElementById('familyModalPatientName');
+    if (nameEl) nameEl.textContent = 'For ' + info.patientName;
+
+    var container = document.getElementById('familyQrCodeContainer');
+    if (container && typeof QRCode !== 'undefined') {
+        container.innerHTML = '';
+        familyQrCodeInstance = new QRCode(container, {
+            text: currentFamilyShareUrl,
+            width: 210,
+            height: 210,
+            colorDark: '#1e293b',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+        });
+    }
+
+    var copyBtn = document.getElementById('copyFamilyLinkBtn');
+    var copyText = document.getElementById('copyFamilyLinkText');
+    if (copyBtn) copyBtn.classList.remove('copied');
+    if (copyText) copyText.textContent = 'Copy Link to Share';
+
+    var modal = document.getElementById('familyQrModal');
+    if (modal) {
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function closeFamilyQrModal() {
+    var modal = document.getElementById('familyQrModal');
+    if (modal) {
+        modal.style.display = 'none';
+        document.body.style.overflow = '';
+    }
+}
+
+async function copyFamilyShareLink() {
+    if (!currentFamilyShareUrl) return;
+
+    var copyBtn = document.getElementById('copyFamilyLinkBtn');
+    var copyText = document.getElementById('copyFamilyLinkText');
+
+    function markCopied() {
+        if (copyBtn) copyBtn.classList.add('copied');
+        if (copyText) copyText.textContent = 'Link Copied!';
+        setTimeout(function () {
+            if (copyBtn) copyBtn.classList.remove('copied');
+            if (copyText) copyText.textContent = 'Copy Link to Share';
+        }, 2500);
+    }
+
+    try {
+        await navigator.clipboard.writeText(currentFamilyShareUrl);
+        markCopied();
+    } catch (err) {
+        var tempInput = document.createElement('input');
+        tempInput.value = currentFamilyShareUrl;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        markCopied();
+    }
+}
+
+function hydrateVisitorCharges() {
+    var ctx = (window.BedContext && typeof window.BedContext.get === 'function')
+        ? window.BedContext.get()
+        : {};
+    var queryBed = new URLSearchParams(window.location.search).get('BedInfo')
+        || new URLSearchParams(window.location.search).get('bedId')
+        || '';
+    var roomLookup = ctx.roomBed || ctx.roomNumber || sessionStorage.getItem('RoomBed') || sessionStorage.getItem('RoomNumber') || getRoomBed() || ctx.bedId || sessionStorage.getItem('BedId') || queryBed || '';
+    if (!roomLookup) return;
+
+    $.get('/FoodDining/GetMyOrdersDashboard', { roomNo: roomLookup }, function (data) {
+        if (!data || !Array.isArray(data.recentOrders)) return;
+
+        var visitorRows = data.recentOrders.filter(function (o) {
+            return String(o.orderType || o.OrderType || '').toLowerCase() === 'visitor';
+        });
+
+        var uniqueOrderIds = new Set();
+        var totalAmount = 0;
+
+        visitorRows.forEach(function (row) {
+            var oid = row.orderId || row.OrderId;
+            if (oid) uniqueOrderIds.add(oid);
+
+            var isDenied = (row.isDenied === true || row.isDenied === 1 || row.isDenied === '1' || row.isDenied === 'true');
+            var statusLower = String(row.status || row.Status || '').toLowerCase();
+            if (!isDenied && statusLower !== 'cancelled') {
+                var rawLine = row.lineTotal !== undefined && row.lineTotal !== null
+                    ? row.lineTotal
+                    : row.LineTotal;
+                var lineTotal = (rawLine !== undefined && rawLine !== null)
+                    ? Number(rawLine)
+                    : (Number(row.quantity || row.Quantity || 1) * Number(row.price || row.Price || 0));
+                totalAmount += isNaN(lineTotal) ? 0 : lineTotal;
+            }
+        });
+
+        var count = uniqueOrderIds.size;
+        var countEl = document.getElementById('visitorOrdersCountText');
+        var amountEl = document.getElementById('visitorTotalAmountText');
+
+        if (countEl) {
+            countEl.textContent = count + (count === 1 ? ' order on your bill' : ' orders on your bill');
+        }
+        if (amountEl) {
+            amountEl.textContent = totalAmount.toFixed(2);
+        }
+    });
+}
+
+//(function () {
+//    function syncResponsiveCards() {
+//        var container = document.getElementById('servicesContainer');
+//        if (!container) return;
+//        var isMobile = window.innerWidth <= 767;
+//        container.querySelectorAll('.family-share-card, .visitor-charges-card').forEach(function (card) {
+//            card.style.gridColumn = isMobile ? '1 / -1' : '';
+//            card.style.width = isMobile ? '100%' : '';
+//        });
+//    }
+
+//    window.addEventListener('resize', syncResponsiveCards);
+//    document.addEventListener('DOMContentLoaded', syncResponsiveCards);
+//})();

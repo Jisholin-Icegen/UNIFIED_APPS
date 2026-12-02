@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace Dial50_MVC_Core.Controllers
 {
-    public class LogisiticsController : Controller
+    public class LogisticsController : Controller
     {
         private readonly ILogger<HomeController> _logger;
         private readonly LandingProtector _protector;
@@ -17,7 +17,7 @@ namespace Dial50_MVC_Core.Controllers
         private readonly IBedService _bedService;
         private readonly IPatientRepository _patientRepository;
 
-        public LogisiticsController(
+        public LogisticsController(
             ILogger<HomeController> logger,
             LandingProtector protector,
             IOptions<LoocAISettings> options,
@@ -110,7 +110,7 @@ namespace Dial50_MVC_Core.Controllers
             ViewBag.HasPatient = patient != null && !string.IsNullOrEmpty(patient.PatientName);
 
             ViewBag.bedInfoEncrypt = BedInfo;
-            ViewBag.fromLocationEncrypt = "Logisitics";
+            ViewBag.fromLocationEncrypt = "Logistics";
             ViewBag.DeptID = _departments.Logistics.ToString();
 
             TempData["Region"] = region;

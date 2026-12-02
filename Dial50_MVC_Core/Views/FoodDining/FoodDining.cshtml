@@ -1,13 +1,21 @@
 ﻿@model Dial50_MVC_Core.Models.BedInfo
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
 
 @{
     ViewData["Title"] = ":: Food Services ::";
     var isUnifiedAIFrame = Context.Request.Query["UnifiedAI"] == "1"
-        || Context.Request.Query["Unified"] == "1";
+        || Context.Request.Query["Unified"] == "1"
+        || Configuration["ISUnified"] == "1";
+
+    var visitorOrderCount = ViewBag.VisitorOrderCount ?? 0;
+    var visitorTotalCharges = ViewBag.VisitorTotalCharges != null
+        ? string.Format("{0:0.00}", ViewBag.VisitorTotalCharges)
+        : "0.00";
 }
 
 <link rel="stylesheet" href="~/fontawesome/css/all.min.css" />
-<link rel="stylesheet" href="~/css/Food.css">
+<link rel="stylesheet" href="~/css/Food.css" asp-append-version="true">
 
 <style>
     #servicesContainer {
@@ -37,17 +45,15 @@
         animation: thara-spin 1s linear infinite;
         margin-bottom: 20px;
     }
+
     @@keyframes thara-spin {
-        0%
+        0% {
+            transform: rotate(0deg);
+        }
 
-    {
-        transform: rotate(0deg);
-    }
-
-    100% {
-        transform: rotate(360deg);
-    }
-
+        100% {
+            transform: rotate(360deg);
+        }
     }
 
     .thara-loading-text {
@@ -114,6 +120,64 @@
             <div class="card-link-row"><span>Browse services &rarr;</span></div>
             <i class="fa-solid fa-bell-concierge bg-icon"></i>
         </div>
+
+        <div class="family-share-card" onclick="openFamilyQrModal()">
+            <div class="family-share-icon-box">
+                <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <h3>Share with Family</h3>
+            <p>QR code &amp; link for family ordering</p>
+            <i class="fa-solid fa-qrcode family-share-watermark"></i>
+        </div>
+
+        <div class="visitor-charges-card" onclick="goTo('/FoodDining/MyOrders?filter=visitor')">
+            <div class="visitor-charges-left">
+                <div class="visitor-charges-icon">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                </div>
+                <div class="visitor-charges-info">
+                    <h4>Visitor Charges</h4>
+                    <span id="visitorOrdersCountText">@visitorOrderCount orders on your bill</span>
+                </div>
+            </div>
+            <div class="visitor-charges-right">
+                <span class="visitor-charges-amount" id="visitorTotalAmountText">@visitorTotalCharges</span>
+                <span class="visitor-charges-sub">Added to bill</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="familyQrModal" onclick="if(event.target === this) closeFamilyQrModal()">
+        <div class="family-modal-dialog">
+            <div class="family-modal-header">
+                <div class="family-modal-header-left">
+                    <div class="family-modal-header-icon">
+                        <i class="fa-solid fa-qrcode"></i>
+                    </div>
+                    <div>
+                        <h3>Share with Family</h3>
+                        <span id="familyModalPatientName">For @(ViewBag.PatientName ?? Model?.PatientName ?? "Patient")</span>
+                    </div>
+                </div>
+                <button type="button" class="family-modal-close" aria-label="Close" onclick="closeFamilyQrModal()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="family-modal-body">
+                <div class="qr-box-wrapper">
+                    <div id="familyQrCodeContainer"></div>
+                </div>
+                <p class="family-modal-title">Scan this QR code to order meals</p>
+                <p class="family-modal-subtitle">Link valid for 72 hours &bull; Billed to patient's hospital account</p>
+
+                <button type="button" id="copyFamilyLinkBtn" class="copy-link-btn" onclick="copyFamilyShareLink()">
+                    <i class="fa-regular fa-copy"></i>
+                    <span id="copyFamilyLinkText">Copy Link to Share</span>
+                </button>
+
+                <p class="family-modal-footer-note">Family members can order food without a hospital login</p>
+            </div>
+        </div>
     </div>
 
     <div id="voiceAgentModal"
@@ -160,8 +224,9 @@
     <partial name="_footer"></partial>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="~/js/layout_DailyCare.js"></script>
-<script src="~/js/Food.js"></script>
+<script src="~/js/Food.js" asp-append-version="true"></script>
 @if (!isUnifiedAIFrame)
 {
     <script src="~/js/food-aria/food-config.js"></script>
@@ -172,6 +237,18 @@
     window.goTo = function (basePath) {
         window.location.href = BedContext.url(basePath);
     };
+
+    var serverUserId = '@(ViewBag.UserId ?? "")';
+    var serverPatientName = '@(ViewBag.PatientName ?? "")';
+    var serverRoomBed = '@(ViewBag.RoomBed ?? "")';
+    var serverRoomNumber = '@(ViewBag.RoomNumber ?? "")';
+    var serverAllergies = '@(ViewBag.Allergies ?? "")';
+
+    if (serverUserId) sessionStorage.setItem('BedId', serverUserId);
+    if (serverPatientName) sessionStorage.setItem('PatientName', serverPatientName);
+    if (serverRoomBed) sessionStorage.setItem('RoomBed', serverRoomBed);
+    if (serverRoomNumber) sessionStorage.setItem('RoomNumber', serverRoomNumber);
+    if (serverAllergies) sessionStorage.setItem('Allergies', serverAllergies);
 
     document.addEventListener('DOMContentLoaded', function () {
         const voiceModal = document.getElementById('voiceAgentModal');
@@ -251,5 +328,9 @@
                 closeVoiceAgent();
             }
         });
+
+        if (typeof hydrateVisitorCharges === 'function') {
+            hydrateVisitorCharges();
+        }
     });
 </script>

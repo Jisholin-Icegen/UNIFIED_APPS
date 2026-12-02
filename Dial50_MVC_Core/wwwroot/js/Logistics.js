@@ -31,7 +31,7 @@ function GetTaskTypes() {
     }
 
     return $.ajax({
-        url: '/Logisitics/GetTaskTypes',
+        url: '/Logistics/GetTaskTypes',
         type: 'GET'
     }).done(function (data) {
         try {
@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", function () {
             showRequestLoading();
 
             $.ajax({
-                url: "/Logisitics/CreateRequest",
+                url: "/Logistics/CreateRequest",
                 type: "POST",
                 contentType: "application/json",
                 dataType: "json",
@@ -623,7 +623,7 @@ function resolveEta(rawEta, porterName) {
 function fetchTasks() {
     var bedId = encodeURIComponent(getBedId());
     var bedNumber = encodeURIComponent(getBedNumber());
-    var url = '/Logisitics/GetTasks?BedId=' + bedId + '&BedNumber=' + bedNumber;
+    var url = '/Logistics/GetTasks?BedId=' + bedId + '&BedNumber=' + bedNumber;
 
     return $.ajax({
         url: url,
@@ -1130,7 +1130,7 @@ window.requestGuestPass = function () {
     var btn = document.querySelector(".request-pass-btn");
     if (btn) { btn.disabled = true; btn.textContent = "Requesting..."; }
 
-    fetch('/Logisitics/CreateGuestPass', {
+    fetch('/Logistics/CreateGuestPass', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

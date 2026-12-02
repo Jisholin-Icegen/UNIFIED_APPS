@@ -151,7 +151,9 @@ namespace Dial50_MVC_Core.Repositories
                             DeniedReason = reader["DENIEDREASON"] == DBNull.Value ? "" : reader["DENIEDREASON"].ToString(),
                             MenuChanged = reader["MENUCHANGED"] != DBNull.Value && Convert.ToBoolean(reader["MENUCHANGED"]),
                             MenuChangeReason = reader["MENUCHANGE_REASON"] == DBNull.Value ? "" : reader["MENUCHANGE_REASON"].ToString(),
-                            OldMenu = reader["OLDMENU"] == DBNull.Value ? "" : reader["OLDMENU"].ToString()
+                            OldMenu = reader["OLDMENU"] == DBNull.Value ? "" : reader["OLDMENU"].ToString(),
+                            Price = reader["Price"] == DBNull.Value ? 0m : Convert.ToDecimal(reader["Price"]),
+                            LineTotal = reader["LineTotal"] == DBNull.Value ? 0m : Convert.ToDecimal(reader["LineTotal"])
                         });
                     }
                 }

@@ -108,7 +108,7 @@
         }
 
         const requestModule = route.includes("roomcomfort") ? "room_comfort"
-            : route.includes("logisitics") ? "logistics"
+            : route.includes("logistics") ? "logistics"
                 : route.includes("/fooddining/otherservices") ? "food_other_services" : "";
         if (requestModule) {
             (context.items || []).filter(function (item) {

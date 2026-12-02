@@ -64,7 +64,7 @@ namespace Dial50_MVC_Core.Controllers
 
         private static readonly HashSet<string> GlobalShellRoutes = new(StringComparer.OrdinalIgnoreCase)
         {
-            "/Home", "/Home/Index", "/MyDailyCare", "/RoomComfort", "/FoodDining", "/Logisitics", "/DischargeFeedback"
+            "/Home", "/Home/Index", "/MyDailyCare", "/RoomComfort", "/FoodDining", "/Logistics", "/DischargeFeedback"
         };
 
         private static readonly HashSet<string> GlobalShellLabels = new(StringComparer.OrdinalIgnoreCase)
@@ -682,11 +682,29 @@ namespace Dial50_MVC_Core.Controllers
                 && !categoryOnScreen
                 && !IsLaterTargetVisible(startScreen, steps, 0, body.Items))
             {
+                var deptQuery = NormalizeKey(body.Department);
                 var deptMatch = await WaitForScreenValueAsync(
                     session,
-                    s => FindDynamicRouteOrAction(s, NormalizeKey(body.Department)),
-                    2000,
+                    s => FindDynamicRouteOrAction(s, deptQuery),
+                    1200,
                     cancellationToken);
+
+                if (deptMatch == null)
+                {
+                    var homeVer = _bridge.GetScreenVersion(session);
+                    executed.Add(await DispatchAndWaitAsync(
+                        session,
+                        new Dictionary<string, object> { ["action"] = "navigate", ["path"] = "/Home/Index" },
+                        1500,
+                        cancellationToken));
+                    await _bridge.WaitForScreenUpdateAsync(session, homeVer, TimeSpan.FromMilliseconds(2000), cancellationToken);
+
+                    deptMatch = await WaitForScreenValueAsync(
+                        session,
+                        s => FindDynamicRouteOrAction(s, deptQuery),
+                        2500,
+                        cancellationToken);
+                }
 
                 if (deptMatch == null)
                 {
@@ -696,6 +714,7 @@ namespace Dial50_MVC_Core.Controllers
                         ["error"] = $"Department '{body.Department}' not found on current screen.",
                         ["route"] = session.Route,
                         ["elapsed_ms"] = swTotal.ElapsedMilliseconds,
+                        ["executed"] = executed,
                         ["available_options"] = ListAllAvailable(_bridge.GetSnapshot(session).ScreenJson)
                     };
                 }
@@ -834,9 +853,10 @@ namespace Dial50_MVC_Core.Controllers
                     var foodMatch = await WaitForScreenValueAsync(
                         session,
                         s => ResolveDynamicFoodAction(s, wantItem),
-                        3000,
+                        5000,
                         cancellationToken,
-                        stopEarlyWhen: s => HasAnyFoodCards(s));
+                        stopEarlyWhen: s => HasAnyFoodCards(s),
+                        settleMs: 1200);
 
                     if (foodMatch == null)
                     {
@@ -900,6 +920,42 @@ namespace Dial50_MVC_Core.Controllers
                                 foodMatch = refreshed;
                         }
                     }
+                }
+            }
+
+            if (body.Fields != null)
+            {
+                foreach (var field in body.Fields.Where(f => !string.IsNullOrWhiteSpace(f.Label) && f.Value != null))
+                {
+                    var wantField = field.Label!;
+                    var fieldRef = await WaitForScreenRefAsync(
+                        session,
+                        s => ResolveFirstOrMatchingField(s, wantField),
+                        2000,
+                        cancellationToken);
+
+                    if (string.IsNullOrEmpty(fieldRef))
+                    {
+                        return new Dictionary<string, object>
+                        {
+                            ["ok"] = false,
+                            ["error"] = $"Field '{field.Label}' not found on current screen.",
+                            ["route"] = session.Route,
+                            ["elapsed_ms"] = swTotal.ElapsedMilliseconds,
+                            ["executed"] = executed
+                        };
+                    }
+
+                    executed.Add(await DispatchAndWaitAsync(
+                        session,
+                        new Dictionary<string, object>
+                        {
+                            ["action"] = "ui.fill",
+                            ["targetId"] = fieldRef,
+                            ["value"] = field.Value!.Trim()
+                        },
+                        1200,
+                        cancellationToken));
                 }
             }
 
@@ -1119,7 +1175,8 @@ namespace Dial50_MVC_Core.Controllers
             Func<string, T?> selector,
             int timeoutMs,
             CancellationToken ct,
-            Func<string, bool>? stopEarlyWhen = null) where T : struct
+            Func<string, bool>? stopEarlyWhen = null,
+            int settleMs = 0) where T : struct
         {
             var deadline = Stopwatch.StartNew();
             while (!ct.IsCancellationRequested)
@@ -1127,7 +1184,16 @@ namespace Dial50_MVC_Core.Controllers
                 var snap = _bridge.GetSnapshot(session);
                 var found = selector(snap.ScreenJson);
                 if (found.HasValue) return found;
-                if (stopEarlyWhen != null && stopEarlyWhen(snap.ScreenJson)) return null;
+
+                if (stopEarlyWhen != null && stopEarlyWhen(snap.ScreenJson))
+                {
+                    if (settleMs <= 0) return null;
+                    var left = Math.Max(timeoutMs - (int)deadline.ElapsedMilliseconds, 0);
+                    var changed = await _bridge.WaitForScreenUpdateAsync(
+                        session, snap.Version, TimeSpan.FromMilliseconds(Math.Min(settleMs, left)), ct);
+                    if (!changed) return selector(_bridge.GetSnapshot(session).ScreenJson);
+                    continue;
+                }
 
                 var remaining = timeoutMs - (int)deadline.ElapsedMilliseconds;
                 if (remaining <= 0) break;
@@ -3115,6 +3181,13 @@ namespace Dial50_MVC_Core.Controllers
         [JsonPropertyName("selects")] public List<AiDynamicSelect>? Selects { get; set; }
         [JsonPropertyName("items")] public List<AiDynamicItem>? Items { get; set; }
         [JsonPropertyName("intents")] public List<AiRunIntentPost>? Intents { get; set; }
+        [JsonPropertyName("fields")] public List<AiDynamicField>? Fields { get; set; }
+    }
+
+    public sealed class AiDynamicField
+    {
+        [JsonPropertyName("label")] public string? Label { get; set; }
+        [JsonPropertyName("value")] public string? Value { get; set; }
     }
 
     public sealed class AiDynamicSelect

@@ -1,6 +1,6 @@
 (function () {
     const frameLayer = document.getElementById("unifiedAiModuleLayer");
-    const frame = document.getElementById("unifiedAiModuleFrame");
+    let frame = document.getElementById("unifiedAiModuleFrame");
     const floatingBar = document.getElementById("unifiedAiFloatingBar");
     const returnButton = document.getElementById("unifiedAiReturnButton");
     const barMicButton = document.getElementById("unifiedAiBarMicButton");
@@ -10,13 +10,44 @@
     const callLayer = document.getElementById("callLayer");
     if (!frameLayer || !frame) return;
 
+    const INCOMING_READY_MS = 1200;
+    let incomingFrame = null;
+    let incomingTimer = null;
+    let spareFrame = createSpareFrame(frame);
+    frame.style.zIndex = "2";
+    attachFrameEvents(frame);
+    attachFrameEvents(spareFrame);
+
+    function createSpareFrame(source) {
+        const spare = document.createElement("iframe");
+        spare.id = source.id + "B";
+        spare.title = source.title;
+        spare.className = source.className;
+        const allow = source.getAttribute("allow");
+        if (allow) spare.setAttribute("allow", allow);
+        const computed = window.getComputedStyle(source);
+        ["position", "top", "right", "bottom", "left", "width", "height", "borderRadius", "background", "maxWidth", "maxHeight"].forEach(function (name) {
+            if (computed[name]) spare.style[name] = computed[name];
+        });
+        spare.style.border = computed.borderTopWidth === "0px" ? "0" : computed.border;
+        spare.style.visibility = "hidden";
+        spare.style.zIndex = "1";
+        source.parentNode.appendChild(spare);
+        return spare;
+    }
+
+    function attachFrameEvents(target) {
+        target.addEventListener("load", function () { onFrameLoad(target); });
+        target.addEventListener("error", function () { onFrameError(target); });
+    }
+
     const pageParams = new URLSearchParams(window.location.search);
     const isLocalTestMode = pageParams.get("UnifiedAITest") === "1"
         && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname);
 
     const routes = {
         room_comfort: "/RoomComfort/Index",
-        logistics: "/Logisitics/Index",
+        logistics: "/Logistics/Index",
         video_request: "/MyDailyCare/Index",
         my_daily_care: "/MyDailyCare/Index",
         medications: "/Medication/Index",
@@ -25,7 +56,11 @@
         discharge: "/Discharge/Index",
         food_explore: "/FoodDining/FoodDining",
         food_other_services: "/FoodDining/OtherServices",
-        food_order: "/FoodDining/FoodOrdering",
+        food_order: "/FoodDining/MenuItems",
+        food_order_type: "/FoodDining/FoodOrdering",
+        food_menu: "/FoodDining/MenuItems",
+        food_mode: "/FoodDining/PatientOrderMode",
+        food_review: "/FoodDining/ReviewOrder",
         feedback: "/OverAllFeedback/Index"
     };
 
@@ -39,6 +74,11 @@
     const SUCCESS_POPUP_MS = 2000;
     const SUCCESS_POPUP_POLL_MS = 200;
     const AFTER_SUBMIT_REDIRECT_MS = 2000;
+    const VIDEO_POLL_MS = 2500;
+    const AFTER_CALL_POLL_MS = 1500;
+    const RETIRED_FEEDBACK_PATH_REGEX = /^\/aifeedback(\/index)?\/?$/i;
+    const FEEDBACK_PATH_REGEX = /\/(aifeedback|overallfeedback|dischargefeedback)(\/|$)/i;
+    const VIDEO_OVERLAY_SELECTOR = ".video-overlay.show, #videoOverlay.show";
     const AFTER_CALL_PAGES = { food: "FoodDining/MyOrders", request: "MyRequests" };
     const FOOD_SUBMIT_REGEX = /\b(place|confirm|submit)\s*(my\s*|the\s*)?order\b/i;
     const REQUEST_SUBMIT_REGEX = /\b(confirm|submit|send|raise)\s*(my\s*|the\s*)?request\b/i;
@@ -65,8 +105,15 @@
     let registry = {};
     let registryCount = 0;
     let lastSubmission = null;
+    let fallbackKind = null;
     let lastSubmissionAt = 0;
+    let videoPending = false;
+    let videoPollBusy = false;
+    let feedbackPending = false;
+    let feedbackRequested = false;
     let callWasLive = false;
+    let callWasConnected = false;
+    let pendingFrameSrc = "";
     const pendingSubmissions = new Map();
     const successPopupSeen = new WeakMap();
     const originalCallLayerDisplay = callLayer ? callLayer.style.getPropertyValue("display") : "";
@@ -94,6 +141,8 @@
             "background:transparent;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:not-allowed}" +
             "#unifiedAiTouchShield[hidden]{display:none!important}" +
             "body.uai-call-locked .fab-wrap,body.uai-call-locked .fab-overlay{pointer-events:none!important}" +
+            "body.uai-call-locked .video-overlay,body.uai-call-locked #videoModal,body.uai-call-locked #videoPopup,body.uai-call-locked [data-video-popup='true']{" +
+            "z-index:" + (LOCK_Z + 2) + "!important;pointer-events:auto!important}" +
             "#unifiedAiFloatingBar:not([hidden]):not(.is-minimized){display:flex!important;flex-direction:row!important;overflow:visible!important;width:max-content!important;" +
             "min-width:min(340px,calc(100vw - 24px))!important;pointer-events:auto!important;z-index:2147483647!important}" +
             "#unifiedAiFloatingBar:not(.is-minimized) #unifiedAiBarMicButton,#unifiedAiFloatingBar:not(.is-minimized) .unified-ai-bar-action{" +
@@ -101,6 +150,170 @@
             "body.uai-call-locked #unifiedAiFloatingBar:not([hidden]){z-index:" + (LOCK_Z + 1) + "!important}" +
             "body.uai-call-locked #unifiedAiSuggestions{z-index:" + (LOCK_Z + 1) + "!important}";
         document.head.appendChild(style);
+    }
+
+    function isVideoAction(action) {
+        if (!action || typeof action !== "object") return false;
+        const name = String(action.action || action.type || "").toLowerCase();
+        const mod = String(action.module || action.target || "").toLowerCase();
+        return name === "video.play" || name === "video.stop" || name.indexOf("video.") === 0
+            || mod === "video_request" || mod === "video";
+    }
+
+    function isVideoModule(value) {
+        return /video|daily_?care/i.test(String(value || ""));
+    }
+
+    function openHostVideoPopup(payload) {
+        const data = payload && typeof payload === "object" ? payload : {};
+        const popupEl = document.getElementById("videoPopup")
+            || document.getElementById("videoModal")
+            || document.querySelector(".video-overlay, [data-video-popup='true']");
+
+        if (popupEl && popupEl.querySelector("video")) {
+            popupEl.hidden = false;
+            popupEl.removeAttribute("hidden");
+            popupEl.setAttribute("aria-hidden", "false");
+            popupEl.classList.add("is-open", "open", "active", "show");
+            popupEl.style.setProperty("display", "flex", "important");
+            popupEl.style.setProperty("visibility", "visible", "important");
+            popupEl.style.setProperty("opacity", "1", "important");
+            popupEl.style.setProperty("z-index", String(LOCK_Z + 2), "important");
+
+            const videoSrc = data.videoUrl || data.url || data.src || "";
+            const videoEl = popupEl.querySelector("video");
+            if (videoEl && videoSrc) {
+                if (videoEl.src !== videoSrc) videoEl.src = videoSrc;
+                videoEl.play().catch(function () { });
+            }
+            const titleEl = popupEl.querySelector("[data-video-title], .video-title, h2, h3");
+            if (titleEl && (data.title || data.label)) {
+                titleEl.textContent = data.title || data.label;
+            }
+            return true;
+        }
+
+        if (typeof window.openVideoModal === "function") {
+            window.openVideoModal(data);
+            return true;
+        }
+        if (typeof window.showVideoPopup === "function") {
+            window.showVideoPopup(data);
+            return true;
+        }
+        return false;
+    }
+
+    function closeHostVideoPopup() {
+        const popupEl = document.getElementById("videoPopup")
+            || document.getElementById("videoModal")
+            || document.querySelector(".video-overlay, [data-video-popup='true']");
+        if (popupEl) {
+            popupEl.classList.remove("is-open", "open", "active", "show");
+            popupEl.setAttribute("aria-hidden", "true");
+            popupEl.style.setProperty("display", "none", "important");
+            const videoEl = popupEl.querySelector("video");
+            if (videoEl) {
+                try { videoEl.pause(); } catch (e) { }
+            }
+        }
+        if (typeof window.closeVideoModal === "function") {
+            try { window.closeVideoModal(); } catch (e) { }
+        }
+    }
+
+    function hostVideoOverlayOpen() {
+        return !!document.querySelector(VIDEO_OVERLAY_SELECTOR);
+    }
+
+    function frameVideoOverlayOpen() {
+        try {
+            return !!(frame.contentDocument && frame.contentDocument.querySelector(VIDEO_OVERLAY_SELECTOR));
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function anyVideoOverlayOpen() {
+        return hostVideoOverlayOpen() || frameVideoOverlayOpen();
+    }
+
+    function getBedNo() {
+        const ctx = window.BedContext && typeof window.BedContext.get === "function" ? window.BedContext.get() : {};
+        return (window.BedContext && typeof window.BedContext.taskBedId === "function" ? window.BedContext.taskBedId() : "")
+            || ctx.bedId || "";
+    }
+
+    function joinLinks(links) {
+        return Array.isArray(links) ? links.join(" ") : String(links || "");
+    }
+
+    function seenVideoKey(bedNo) {
+        return "lastPlayedVideoReqId_" + bedNo;
+    }
+
+    function readSeenVideo(bedNo) {
+        try { return sessionStorage.getItem(seenVideoKey(bedNo)) || ""; } catch (e) { return ""; }
+    }
+
+    function writeSeenVideo(bedNo, requestId) {
+        try { sessionStorage.setItem(seenVideoKey(bedNo), String(requestId || "")); } catch (e) { }
+    }
+
+    function fetchLatestVideo(bedNo) {
+        return fetch("/Home/CheckLatestVideo?bedNo=" + encodeURIComponent(bedNo), { cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; });
+    }
+
+    function videoKey(video) {
+        if (!video || !video.hasVideo || !video.videoLinks) return "";
+        return String(video.requestId || joinLinks(video.videoLinks));
+    }
+
+    function showVideoNow(links, title) {
+        const payload = { action: "video.play", videoUrl: links, title: title || "", source: "host-poll" };
+        if (openHostVideoPopup(payload)) return;
+        dispatchToModule("video_request", payload);
+    }
+
+    function pollVideoDuringCall() {
+        if (!videoPending || videoPollBusy || !isRealCallActive()) return;
+        if (anyVideoOverlayOpen()) return;
+        const bedNo = getBedNo();
+        if (!bedNo) return;
+        videoPollBusy = true;
+        fetchLatestVideo(bedNo).then(function (v) {
+            videoPollBusy = false;
+            const key = videoKey(v);
+            if (!videoPending || !key || key === readSeenVideo(bedNo)) return;
+            writeSeenVideo(bedNo, key);
+            videoPending = false;
+            showVideoNow(joinLinks(v.videoLinks), v.categoryName || "");
+        });
+    }
+
+    function getFeedbackBedId() {
+        const ctx = window.BedContext && typeof window.BedContext.get === "function" ? window.BedContext.get() : {};
+        return ctx.bedId || getBedNo();
+    }
+
+    function afterCallIds() {
+        return { bedId: getFeedbackBedId(), bedNo: getBedNo() };
+    }
+
+    function noteFeedbackContext() {
+        const framePath = frameLayer.classList.contains("is-open") ? currentFramePath() : "";
+        if (FEEDBACK_PATH_REGEX.test(framePath) || FEEDBACK_PATH_REGEX.test(window.location.pathname)) {
+            feedbackPending = true;
+        }
+    }
+
+    function pollAfterCallData() {
+        if (!isRealCallActive()) return;
+        noteFeedbackContext();
+        if (!window.UnifiedAfterCall) return;
+        window.UnifiedAfterCall.pollDuringCall(Object.assign({ skipVideo: videoPending }, afterCallIds()));
     }
 
     function setTouchLock(locked) {
@@ -181,9 +394,10 @@
         return !!element.closest("#pageNav, .nav, .nav-bar, .bottom-nav, .top-nav, .app-nav, .patfeedback-card, .patient-status-card, .bottom-card");
     }
 
-    function isBlankFrame() {
+    function isBlankFrame(target) {
+        const f = target || frame;
         try {
-            return !frame.contentWindow || frame.contentWindow.location.href === "about:blank";
+            return !f.contentWindow || f.contentWindow.location.href === "about:blank";
         } catch (error) {
             return false;
         }
@@ -227,9 +441,13 @@
         if (exact) return exact[0];
         const controller = normalized.split("/")[0];
         if (controller === "fooddining") {
-            if (normalized === "fooddining/otherservices") return "food_other_services";
-            if (normalized === "fooddining/fooddining" || normalized === "fooddining") return "food_explore";
-            return "food_order";
+            if (/\/otherservices$/i.test(normalized)) return "food_other_services";
+            if (/\/fooddining$/i.test(normalized) || normalized === "fooddining") return "food_explore";
+            if (/\/foodordering$/i.test(normalized)) return "food_order_type";
+            if (/\/patientordermode$/i.test(normalized)) return "food_mode";
+            if (/\/revieworder$/i.test(normalized)) return "food_review";
+            if (/\/menuitems$/i.test(normalized)) return "food_menu";
+            return "food_menu";
         }
         const sameController = entries.find(function (entry) { return entry[1].split("/")[0] === controller; });
         return sameController ? sameController[0] : "page:" + normalized;
@@ -242,6 +460,10 @@
     }
 
     function withContext(url) {
+        if (RETIRED_FEEDBACK_PATH_REGEX.test(url.pathname)) {
+            url.pathname = "/DischargeFeedback";
+            url.searchParams.delete("showSummary");
+        }
         const bedContext = window.BedContext && window.BedContext.get ? window.BedContext.get() : {};
         const bedInfo = bedContext.bedInfo || pageParams.get("BedInfo");
         const tenantId = bedContext.tenantId || pageParams.get("XTenantID") || sessionStorage.getItem("XTenantID");
@@ -287,13 +509,18 @@
     function resetModuleFrame() {
         clearPendingNavigation(false, null, "The module closed before navigation finished.");
         frameReady = false;
+        pendingFrameSrc = "";
         latestFrameContext = null;
         activeTarget = null;
-        frame.style.visibility = "hidden";
-        const currentSrc = frame.getAttribute("src");
-        if (currentSrc && currentSrc !== "about:blank") {
-            frame.src = "about:blank";
-        }
+        clearTimeout(incomingTimer);
+        incomingFrame = null;
+        [frame, spareFrame].forEach(function (target) {
+            target.style.visibility = "hidden";
+            const currentSrc = target.getAttribute("src");
+            if (currentSrc && currentSrc !== "about:blank") {
+                target.src = "about:blank";
+            }
+        });
     }
 
     function setCallPresentation(presentation) {
@@ -523,8 +750,11 @@
         ))
             .filter(function (element) {
                 const identity = [element.id, element.name, element.getAttribute("aria-label"), element.getAttribute("placeholder")].join(" ");
+                const guestField = !!element.closest("#guestPassModal, .guest-pass-modal")
+                    || (/guest|visitor|companion/i.test(identity) && !/uhid|token|password|patient/i.test(identity));
                 return isVisible(element)
-                    && (/remark|instruction|comment|description|message|note/i.test(identity)
+                    && (guestField
+                        || /remark|instruction|comment|description|message|note/i.test(identity)
                         && !/uhid|token|password|email|phone|mobile/i.test(identity)
                         || !/bed|patient|room|uhid|user|token|password|doctor|physician|provider|name|email|phone|mobile|address|birth|age/i.test(identity))
                     && !element.closest(".patient-info, .patient-details, [data-patient-info]");
@@ -780,13 +1010,17 @@
     }
 
     function markSubmission(kind) {
-        lastSubmission = kind;
+        if (kind === "video") videoPending = true;
+        else fallbackKind = kind;
         lastSubmissionAt = Date.now();
+        if (lastSubmission === "video" && kind !== "video") return;
+        lastSubmission = kind;
     }
 
     function submissionKind(action) {
         if (action.action === "food.submit_order") return "food";
         if (action.action === "request.create") {
+            if (isVideoModule(action.module)) return "video";
             return /^food/i.test(String(action.module || "")) ? "food" : "request";
         }
         if (action.action !== "ui.click") return null;
@@ -794,7 +1028,7 @@
         const route = frameLayer.classList.contains("is-open") ? currentFramePath() : window.location.pathname;
         if (FOOD_SUBMIT_REGEX.test(label)) return "food";
         if (/\/fooddining\/revieworder/i.test(route) && /\b(place|confirm|submit|pay)\b/i.test(label)) return "food";
-        if (REQUEST_SUBMIT_REGEX.test(label)) return "request";
+        if (REQUEST_SUBMIT_REGEX.test(label)) return /\/mydailycare(\/|$)/i.test(route) ? "video" : "request";
         return null;
     }
 
@@ -839,7 +1073,9 @@
             if (!seenAt) {
                 successPopupSeen.set(popup, Date.now());
                 const path = String(popup.ownerDocument.defaultView.location.pathname || "");
-                markSubmission(/\/fooddining(\/|$)/i.test(path) ? "food" : "request");
+                markSubmission(/\/fooddining(\/|$)/i.test(path)
+                    ? "food"
+                    : /\/mydailycare(\/|$)/i.test(path) ? "video" : "request");
                 return;
             }
             if (Date.now() - seenAt < SUCCESS_POPUP_MS) return;
@@ -851,44 +1087,71 @@
     }
 
     function mustWaitForSuccessPopup(action) {
+        if (isVideoAction(action)) return false;
         const name = action.action;
         const leavesPage = name === "navigate" || name.indexOf("food.") === 0 || name.indexOf("request.") === 0
             || name === "ui.click" && !POPUP_CONTROL_REGEX.test(String(action.label || "").trim());
         return leavesPage && isCallActive() && successPopups().length > 0;
     }
 
-    function redirectAfterCall() {
-        if (!lastSubmission) return false;
-        const page = AFTER_CALL_PAGES[lastSubmission];
-        const wait = Math.max(0, AFTER_SUBMIT_REDIRECT_MS - (Date.now() - lastSubmissionAt));
-        lastSubmission = null;
-        callWasLive = false;
-        leavingCallScreen = true;
-        pendingSubmissions.clear();
-        if (typeof window.setState === "function") window.setState("idle");
-        else document.body.setAttribute("data-state", "idle");
-        document.body.removeAttribute("data-call-presentation");
-        setTouchLock(false);
+    function goToPage(page) {
+        if (window.BedContext && typeof window.BedContext.go === "function") window.BedContext.go(page);
+        else window.location.assign("/" + page);
+    }
+
+    function holdPopupFlush() {
+        const original = window.flushPendingPopups;
+        if (typeof original !== "function") return;
+        const hold = function () { };
+        window.flushPendingPopups = hold;
         setTimeout(function () {
-            if (window.BedContext && typeof window.BedContext.go === "function") window.BedContext.go(page);
-            else window.location.assign("/" + page);
-        }, wait);
-        return true;
+            if (window.flushPendingPopups === hold) window.flushPendingPopups = original;
+        }, 0);
     }
 
     function endOnCurrentScreen() {
         if (leavingCallScreen) return;
-        if (redirectAfterCall()) return;
-        suppressEndedUntil = Date.now() + 4000;
-        const stayUrl = currentFrameUrl();
-        if (typeof window.setState === "function") window.setState("idle");
-        else document.body.setAttribute("data-state", "idle");
-        if (stayUrl) {
-            leavingCallScreen = true;
-            window.location.assign(stayUrl);
+        const onCallScreen = isOnCallScreen();
+        const stayUrl = onCallScreen ? "" : currentFrameUrl();
+        noteFeedbackContext();
+        const summary = Object.assign({
+            connected: callWasConnected,
+            expectFeedback: feedbackRequested,
+            likelyFeedback: feedbackPending,
+            expectVideo: videoPending || lastSubmission === "video",
+            page: fallbackKind ? AFTER_CALL_PAGES[fallbackKind] : null,
+            pageDelay: fallbackKind ? Math.max(0, AFTER_SUBMIT_REDIRECT_MS - (Date.now() - lastSubmissionAt)) : 0
+        }, afterCallIds());
+
+        lastSubmission = null;
+        fallbackKind = null;
+        videoPending = false;
+        feedbackPending = false;
+        feedbackRequested = false;
+        callWasLive = false;
+        callWasConnected = false;
+        pendingSubmissions.clear();
+
+        if (!onCallScreen) {
+            suppressEndedUntil = Date.now() + 4000;
+            if (typeof window.setState === "function") window.setState("idle");
+            else document.body.setAttribute("data-state", "idle");
+            document.body.removeAttribute("data-call-presentation");
+        }
+        setTouchLock(false);
+
+        const handled = window.UnifiedAfterCall ? window.UnifiedAfterCall.end(summary) : false;
+
+        if (!onCallScreen) {
+            if (!handled && stayUrl) {
+                leavingCallScreen = true;
+                window.location.assign(stayUrl);
+                return;
+            }
+            closeFrame();
             return;
         }
-        closeFrame();
+        updateFloatingBar();
     }
 
     function isOnCallScreen() {
@@ -934,13 +1197,21 @@
 
     function loadFrameUrl(targetUrl, target, action) {
         clearPendingNavigation(false, null, "Replaced by a newer navigation.");
+        const wasOpen = frameLayer.classList.contains("is-open");
         latestFrameContext = null;
         lastSentContext = "";
         activeTarget = target;
-        frame.style.visibility = "hidden";
-        frameLayer.classList.add("is-open");
-        frameLayer.setAttribute("aria-hidden", "false");
-        if (isRealCallActive()) setCallPresentation("minimized");
+
+        clearTimeout(incomingTimer);
+        let targetFrame = frame;
+        if (wasOpen) {
+            if (!incomingFrame) incomingFrame = spareFrame;
+            targetFrame = incomingFrame;
+            targetFrame.style.visibility = "hidden";
+        } else {
+            incomingFrame = null;
+            frame.style.visibility = "hidden";
+        }
 
         pendingActions.forEach(function (pendingAction) {
             reportResult(pendingAction, false, null, "The module changed before this action could run.");
@@ -963,9 +1234,10 @@
         }
 
         frameReady = false;
+        pendingFrameSrc = targetUrl.pathname + targetUrl.search;
         updateFloatingBar();
         if (simulatedSession && testPanel) testPanel.hidden = false;
-        frame.src = targetUrl.toString();
+        targetFrame.src = targetUrl.toString();
         notifyTestContextChanged();
         return true;
     }
@@ -1222,25 +1494,25 @@
         }, window.location.origin);
     }
 
-    function foodActionPath(action, currentRoute) {
-        const map = {
-            "food.other_service": "/FoodDining/OtherServices",
-            "food.select_order_type": "/FoodDining/FoodOrdering",
-            "food.select_mode": "/FoodDining/PatientOrderMode",
-            "food.select_meal": "/FoodDining/MenuItems",
-            "food.select_vendor": "/FoodDining/MenuItems",
-            "food.select_diet": "/FoodDining/MenuItems",
-            "food.select_language": "/FoodDining/MenuItems",
-            "food.list_menu": "/FoodDining/MenuItems",
-            "food.add_item": "/FoodDining/MenuItems",
-            "food.set_quantity": "/FoodDining/MenuItems",
-            "food.remove_item": "/FoodDining/MenuItems",
-            "food.review_order": "/FoodDining/MenuItems",
-            "food.submit_order": "/FoodDining/MenuItems"
-        };
+    function foodActionTarget(action, currentRoute) {
         if (action.action === "food.submit_order" && /\/FoodDining\/ReviewOrder\/?$/i.test(currentRoute)) {
-            return "/FoodDining/ReviewOrder";
+            return "food_review";
         }
+        const map = {
+            "food.other_service": "food_other_services",
+            "food.select_order_type": "food_order_type",
+            "food.select_mode": "food_mode",
+            "food.select_meal": "food_menu",
+            "food.select_vendor": "food_menu",
+            "food.select_diet": "food_menu",
+            "food.select_language": "food_menu",
+            "food.list_menu": "food_menu",
+            "food.add_item": "food_menu",
+            "food.set_quantity": "food_menu",
+            "food.remove_item": "food_menu",
+            "food.review_order": "food_menu",
+            "food.submit_order": "food_menu"
+        };
         return map[action.action] || "";
     }
 
@@ -1263,7 +1535,33 @@
             else markSubmission(kind);
         }
 
+        if (action.action === "video.play"
+            || (action.action === "request.create" || action.action === "request.options") && isVideoModule(action.module)) {
+            videoPending = true;
+        }
+
+        if (/feedback/i.test(action.action) || /feedback/i.test(String(action.module || ""))) {
+            feedbackPending = true;
+            feedbackRequested = true;
+        }
+
         if (action.action === "video.play" || action.action === "video.stop") {
+            if (action.action === "video.stop") {
+                closeHostVideoPopup();
+                if (frameLayer.classList.contains("is-open") && activeTarget === "video_request") {
+                    sendActionToFrame(action);
+                }
+                reportResult(action, true, { stopped: true });
+                return;
+            }
+
+            const handledOnHost = openHostVideoPopup(action);
+            if (handledOnHost && !action.openModuleFrame) {
+                videoPending = false;
+                reportResult(action, true, { openedPopup: true, source: action.source || "host" });
+                return;
+            }
+
             dispatchToModule("video_request", action);
             return;
         }
@@ -1272,7 +1570,7 @@
             const target = action.intent === "explore"
                 ? "food_explore"
                 : action.intent === "order"
-                    ? "food_order"
+                    ? "food_order_type"
                     : null;
             if (!target) {
                 reportResult(action, false, null, "Food intent must be 'explore' or 'order'.");
@@ -1345,17 +1643,19 @@
 
         if (action.action.indexOf("food.") === 0) {
             const currentRoute = String(latestFrameContext && latestFrameContext.route || "");
-            const targetPath = foodActionPath(action, currentRoute);
-            if (!targetPath) {
+            const targetKey = foodActionTarget(action, currentRoute);
+            if (!targetKey) {
                 reportResult(action, false, null, "Unsupported food action.");
                 return;
             }
+            const targetPath = resolveRoute(targetKey);
             if (frameLayer.classList.contains("is-open")
+                && targetPath
                 && currentRoute.toLowerCase() === targetPath.toLowerCase()) {
                 sendActionToFrame(action);
             } else {
                 const targetUrl = withContext(new URL(targetPath, window.location.origin));
-                loadFrameUrl(targetUrl, routeTargetForPath(targetPath), action);
+                loadFrameUrl(targetUrl, targetKey, action);
             }
             return;
         }
@@ -1363,10 +1663,16 @@
         reportResult(action, false, null, "Unsupported app action.");
     }
 
-    frame.addEventListener("load", function () {
-        if (!frameLayer.classList.contains("is-open") || isBlankFrame()) return;
+    function activateLoadedFrame() {
+        pendingFrameSrc = "";
         frameReady = true;
         frame.style.visibility = "visible";
+
+        if (isRealCallActive() && callPresentation !== "minimized") setCallPresentation("minimized");
+
+        frameLayer.classList.add("is-open");
+        frameLayer.setAttribute("aria-hidden", "false");
+
         while (pendingActions.length) {
             frame.contentWindow.postMessage({
                 type: "unified_ai_action",
@@ -1382,18 +1688,74 @@
         }
         updateFloatingBar();
         notifyTestContextChanged();
-    });
+    }
 
-    frame.addEventListener("error", function () {
-        if (!frameLayer.classList.contains("is-open") || isBlankFrame()) return;
+    function commitIncomingFrame() {
+        if (!incomingFrame) return;
+        clearTimeout(incomingTimer);
+        const previous = frame;
+        frame = incomingFrame;
+        incomingFrame = null;
+        spareFrame = previous;
+        frame.style.zIndex = "2";
+        previous.style.zIndex = "1";
+        activateLoadedFrame();
+        setTimeout(function () {
+            if (previous === frame) return;
+            previous.style.visibility = "hidden";
+            if (previous.getAttribute("src") !== "about:blank") previous.src = "about:blank";
+        }, 250);
+    }
+
+    function onFrameLoad(target) {
+        if (isBlankFrame(target)) return;
+
+        var actual = "";
+        try { actual = target.contentWindow.location.pathname + target.contentWindow.location.search; }
+        catch (error) { actual = ""; }
+        if (pendingFrameSrc && actual && actual !== pendingFrameSrc) return;
+
+        if (target === incomingFrame) {
+            clearTimeout(incomingTimer);
+            incomingTimer = setTimeout(commitIncomingFrame, INCOMING_READY_MS);
+            return;
+        }
+        if (target !== frame) return;
+
+        activateLoadedFrame();
+    }
+
+    function onFrameError(target) {
+        if (isBlankFrame(target)) return;
+        if (target === incomingFrame) {
+            commitIncomingFrame();
+            return;
+        }
+        if (target !== frame) return;
+        pendingFrameSrc = "";
         frame.style.visibility = "visible";
-    });
+        frameLayer.classList.add("is-open");
+        frameLayer.setAttribute("aria-hidden", "false");
+    }
 
     window.addEventListener("voice-agent:app-action", function (event) {
         handleAction(event.detail);
     });
+    window.addEventListener("unified-ai:video-request", function (event) {
+        const detail = event && event.detail && typeof event.detail === "object" ? event.detail : {};
+        handleAction(Object.assign({
+            action: detail.action || "video.play",
+            source: detail.source || "external-api"
+        }, detail));
+    });
+    window.addEventListener("voice-agent:transcript", function (event) {
+        const detail = event.detail || {};
+        if (isRealCallActive() && /feedback/i.test(String(detail.text || ""))) feedbackPending = true;
+    });
     window.addEventListener("voice-agent:connection-state", function (event) {
         const detail = event.detail || {};
+        if (detail.connected) callWasConnected = true;
+        else if (callWasConnected && !openingChat && window.UnifiedAfterCall) holdPopupFlush();
         if (!detail.connected) { lastSentContext = ""; lastContextRoute = ""; }
         updateFloatingBar();
         if (detail.connected) sendCurrentPageContext(true);
@@ -1406,8 +1768,14 @@
     });
 
     window.addEventListener("message", function (event) {
-        if (event.origin !== window.location.origin || event.source !== frame.contentWindow) return;
+        if (event.origin !== window.location.origin) return;
         if (!event.data || typeof event.data !== "object") return;
+        const fromIncoming = !!incomingFrame && event.source === incomingFrame.contentWindow;
+        if (!fromIncoming && event.source !== frame.contentWindow) return;
+        if (fromIncoming) {
+            if (event.data.type !== "unified_ai_page_context") return;
+            commitIncomingFrame();
+        }
 
         if (event.data.type === "unified_ai_action_result") {
             reportResult(event.data, event.data.success, event.data.result, event.data.error);
@@ -1741,6 +2109,25 @@
         minimizeCall: minimizeCall,
         handleAction: handleAction,
         getCurrentContext: currentPageContext,
+        openVideoPopup: function (detail) {
+            const payload = Object.assign({
+                action: "video.play",
+                source: "external-api"
+            }, detail || {});
+            const opened = openHostVideoPopup(payload);
+            if (!opened) {
+                dispatchToModule("video_request", payload);
+            }
+            window.dispatchEvent(new CustomEvent("unified-ai:video-opened", { detail: payload }));
+            return true;
+        },
+        closeVideoPopup: function () {
+            closeHostVideoPopup();
+            if (frameLayer.classList.contains("is-open") && activeTarget === "video_request") {
+                sendActionToFrame({ action: "video.stop" });
+            }
+            return true;
+        },
         confirmOrder: function (detail) {
             window.dispatchEvent(new CustomEvent("unified-ai:order-confirmed", { detail: Object.assign({ source: "page" }, detail || {}) }));
         },
@@ -1771,12 +2158,23 @@
         const live = state === "connecting" || state === "connected";
         if (live && !callWasLive) {
             lastSubmission = null;
+            fallbackKind = null;
+            videoPending = false;
+            feedbackPending = false;
+            feedbackRequested = false;
+            callWasConnected = false;
             pendingSubmissions.clear();
+            if (window.UnifiedAfterCall) window.UnifiedAfterCall.start(afterCallIds());
+            noteFeedbackContext();
         }
         if (!live && callWasLive) {
             callWasLive = false;
-            if (!openingChat && redirectAfterCall()) return;
+            if (!openingChat) {
+                endOnCurrentScreen();
+                return;
+            }
         }
+        if (state === "connected") callWasConnected = true;
         if (live) {
             callWasLive = true;
             simulatedSession = false;
@@ -1815,8 +2213,15 @@
         });
     }
     callWasLive = isRealCallActive();
+    callWasConnected = document.body.getAttribute("data-state") === "connected";
+    if (callWasLive && window.UnifiedAfterCall) window.UnifiedAfterCall.start(afterCallIds());
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) leavingCallScreen = false;
+    });
     updateFloatingBar();
     setInterval(watchSuccessPopups, SUCCESS_POPUP_POLL_MS);
+    setInterval(pollVideoDuringCall, VIDEO_POLL_MS);
+    setInterval(pollAfterCallData, AFTER_CALL_POLL_MS);
 
     if (window.BedContext && typeof window.BedContext.go === "function") {
         const originalGo = window.BedContext.go.bind(window.BedContext);

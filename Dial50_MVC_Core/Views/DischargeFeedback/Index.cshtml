@@ -1,4 +1,7 @@
 ﻿@model BedInfo
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+
 @{
     ViewData["Title"] = ":: Discharge Feedback ::";
 }
@@ -6,68 +9,95 @@
 <link rel="stylesheet" href="~/fontawesome/css/all.min.css" />
 
 <style>
-    .gf-discharge-page .content {
-        display: flex !important;
-        flex: 1 1 auto !important;
-        flex-direction: column !important;
-        min-height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-        -webkit-overflow-scrolling: touch;
+    .gf-discharge-page {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+        width: 100%;
+        overflow-x: hidden;
     }
 
-        .gf-discharge-page .content > main {
+        .gf-discharge-page .content {
+            display: flex !important;
+            flex: 1 1 auto !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            -webkit-overflow-scrolling: touch;
+        }
+
+            .gf-discharge-page .content > main {
+                width: 100%;
+                height: auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                justify-content: flex-start !important;
+                padding: 18px 16px 24px 16px;
+                margin: 0 auto;
+                gap: 12px;
+                box-sizing: border-box;
+                overflow: visible;
+                max-width: 760px;
+                flex: 0 0 auto;
+            }
+
+        .gf-discharge-page .feedback-header {
+            flex-shrink: 0;
             width: 100%;
-            height: auto;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            padding: 16px 18px 24px 18px;
-            margin: 0 auto;
-            gap: 8px;
-            box-sizing: border-box;
-            overflow: visible;
-            max-width: 640px;
-            flex: 0 0 auto;
+            text-align: left !important;
+            align-self: flex-start !important;
         }
 
-    .feedback-header {
-        flex-shrink: 0;
-    }
+            .gf-discharge-page .feedback-header h2 {
+                margin: 4px 0 6px;
+                font-size: 20px;
+                font-weight: 800;
+                color: #172033;
+                text-align: left !important;
+                margin-left: 0 !important;
+                margin-right: auto !important;
+                overflow-wrap: anywhere;
+            }
 
-        .feedback-header h2 {
-            margin: 6px 0 4px;
-            font-size: 18px;
-            font-weight: 800;
-            color: #172033;
-            overflow-wrap: anywhere;
-        }
-
-        .feedback-header p {
-            margin: 0 0 12px;
-            font-size: 13.5px;
-            line-height: 1.45;
-            color: #6b7280;
-            overflow-wrap: anywhere;
-        }
+            .gf-discharge-page .feedback-header p {
+                margin: 0 0 12px;
+                font-size: 14px;
+                line-height: 1.5;
+                color: #6b7280;
+                text-align: left !important;
+                margin-left: 0 !important;
+                margin-right: auto !important;
+                overflow-wrap: anywhere;
+            }
 
     .feedback-cta-row {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-        margin-bottom: 14px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 12px;
         flex-shrink: 0;
         width: 100%;
         box-sizing: border-box;
     }
 
+        .feedback-cta-row.single-card {
+            grid-template-columns: minmax(220px, 340px);
+            justify-content: flex-start;
+        }
+
     .feedback-cta {
         min-width: 0;
         width: 100%;
         border-radius: 16px;
-        padding: 24px 20px;
+        padding: 18px 16px;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -78,7 +108,7 @@
         text-decoration: none;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
         transition: transform 0.18s ease, box-shadow 0.18s ease;
-        min-height: 160px;
+        min-height: 136px;
         box-sizing: border-box;
     }
 
@@ -95,124 +125,46 @@
         }
 
         .feedback-cta .cta-icon {
-            font-size: 32px;
-            margin-bottom: 12px;
+            font-size: 28px;
+            margin-bottom: 10px;
             opacity: 0.95;
         }
 
         .feedback-cta .cta-title {
-            font-size: 16px;
+            font-size: 15px;
             font-weight: 800;
             line-height: 1.25;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
         .feedback-cta .cta-sub {
-            font-size: 12.5px;
+            font-size: 12px;
             line-height: 1.35;
             opacity: 0.9;
         }
 
-    @@media (min-width: 600px) {
-        .gf-discharge-page .content > main {
-            padding: 32px 24px 40px 24px;
-            gap: 12px;
-            max-width: 720px;
-        }
-
-        .feedback-header h2 {
-            font-size: 24px;
-            margin: 8px 0 6px;
-        }
-
-        .feedback-header p {
-            font-size: 16px;
-            line-height: 1.55;
-            margin-bottom: 24px;
-        }
-
+    @@media (max-width: 479px) {
         .feedback-cta-row {
-            gap: 16px;
-            margin-bottom: 20px;
-        }
-
-        .feedback-cta {
-            min-height: 200px;
-            padding: 32px 24px;
-            border-radius: 20px;
-        }
-
-            .feedback-cta .cta-icon {
-                font-size: 48px;
-                margin-bottom: 16px;
-            }
-
-            .feedback-cta .cta-title {
-                font-size: 20px;
-            }
-
-            .feedback-cta .cta-sub {
-                font-size: 15px;
-            }
-    }
-
-    @@media (min-width: 1024px) {
-        .gf-discharge-page .content > main {
-            padding: 48px 32px 36px 32px;
-            max-width: 860px;
-        }
-
-        .feedback-header h2 {
-            font-size: 26px;
-        }
-
-        .feedback-cta {
-            min-height: 220px;
-        }
-
-            .feedback-cta .cta-icon {
-                font-size: 56px;
-            }
-
-            .feedback-cta .cta-title {
-                font-size: 22px;
-            }
-    }
-
-    @@media (max-height: 500px) {
-        .gf-discharge-page .content > main {
-            padding: 8px 14px 10px 14px;
-            gap: 6px;
-        }
-
-        .feedback-header h2 {
-            font-size: 16px;
-            margin: 2px 0 2px;
-        }
-
-        .feedback-header p {
-            font-size: 12px;
-            margin-bottom: 8px;
-        }
-
-        .feedback-cta-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
-            margin-bottom: 6px;
         }
 
+            .feedback-cta-row.single-card {
+                grid-template-columns: minmax(0, 260px);
+            }
+
         .feedback-cta {
-            min-height: 84px;
-            padding: 10px 12px;
-            border-radius: 14px;
+            min-height: 124px;
+            padding: 16px 10px;
         }
 
             .feedback-cta .cta-icon {
-                font-size: 22px;
-                margin-bottom: 4px;
+                font-size: 24px;
+                margin-bottom: 8px;
             }
 
             .feedback-cta .cta-title {
-                font-size: 13px;
+                font-size: 13.5px;
             }
 
             .feedback-cta .cta-sub {
@@ -220,20 +172,39 @@
             }
     }
 
-    @@media (max-width: 359px) {
-        .feedback-cta-row {
-            grid-template-columns: 1fr;
-            gap: 10px;
+    @@media (min-width: 600px) {
+        .gf-discharge-page .content > main {
+            padding: 24px 24px 32px 24px;
+            gap: 12px;
+            max-width: 780px;
+        }
+
+        .gf-discharge-page .feedback-header h2 {
+            font-size: 24px;
+        }
+
+        .gf-discharge-page .feedback-header p {
+            font-size: 15px;
+            margin-bottom: 16px;
         }
 
         .feedback-cta {
-            min-height: 104px;
-            padding: 14px 12px;
+            min-height: 155px;
+            padding: 22px 18px;
+            border-radius: 18px;
         }
 
             .feedback-cta .cta-icon {
-                font-size: 26px;
-                margin-bottom: 6px;
+                font-size: 34px;
+                margin-bottom: 10px;
+            }
+
+            .feedback-cta .cta-title {
+                font-size: 17px;
+            }
+
+            .feedback-cta .cta-sub {
+                font-size: 13px;
             }
     }
 </style>
@@ -254,7 +225,6 @@
 
     <div class="content" id="pageContent">
         <main>
-
             <div class="feedback-header">
                 <h2>We value your feedback</h2>
                 <p>
@@ -264,9 +234,9 @@
             </div>
 
             <div class="feedback-cta-row">
-                <a href="#" onclick="goToAIFeedback(); return false;" class="feedback-cta grace">
+                <a href="#" onclick="openTharaFeedbackPopup(); return false;" class="feedback-cta grace">
                     <i class="fa-solid fa-headset cta-icon"></i>
-                    <div class="cta-title">Talk to AI</div>
+                    <div class="cta-title">Share your feedback with Thara</div>
                     <div class="cta-sub">Voice-powered experience</div>
                 </a>
                 <a href="#" onclick="goToOverallFeedback(); return false;" class="feedback-cta manual">
@@ -275,7 +245,6 @@
                     <div class="cta-sub">Structured feedback form</div>
                 </a>
             </div>
-
         </main>
     </div>
 
@@ -283,13 +252,33 @@
 </div>
 
 <script>
-    function goToAIFeedback() {
+    function openTharaFeedbackPopup() {
         var bed = BedContext.get();
         if (!bed.bedInfo) {
             alert('Session expired. Please scan the QR again.');
             return;
         }
-        window.location.href = '@Url.Action("Index", "AIFeedback")' + '?BedInfo=' + encodeURIComponent(bed.bedInfo);
+
+        document.body.setAttribute('data-call-presentation', 'popup');
+
+        if (typeof window.startCurrentPageCall === 'function') {
+            window.startCurrentPageCall();
+            return;
+        }
+
+        if (typeof window.openAI === 'function') {
+            window.openAI(true);
+            return;
+        }
+
+        if (window.parent && window.parent !== window && window.parent.UnifiedAIHost
+            && typeof window.parent.UnifiedAIHost.handleAction === 'function') {
+            window.parent.UnifiedAIHost.handleAction({
+                action: 'navigate',
+                path: '/Home/Index',
+                reason: 'feedback_with_thara'
+            });
+        }
     }
 
     function goToOverallFeedback() {
@@ -332,5 +321,4 @@
     });
 </script>
 
-<script src="~/js/voice-agent/config.js"></script>
 <script src="~/js/layout_DailyCare.js"></script>

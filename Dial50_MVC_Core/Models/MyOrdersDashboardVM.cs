@@ -37,6 +37,9 @@
         public bool MenuChanged { get; set; }
         public string MenuChangeReason { get; set; }
         public string OldMenu { get; set; }
+        public decimal Price { get; set; }
+        public decimal LineTotal { get; set; }
+        public decimal TotalPrice { get; set; }
     }
 
     public class ServingTypeVM

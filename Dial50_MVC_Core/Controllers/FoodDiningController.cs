@@ -2,6 +2,7 @@
 using Dial50_MVC_Core.Models.HIS;
 using Dial50_MVC_Core.Repositories;
 using Dial50_MVC_Core.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
@@ -130,6 +131,23 @@ namespace Dial50_MVC_Core.Controllers
         }
 
         [HttpGet]
+        public async Task<IActionResult> GetVisitorChargesSummary(string roomNo, string? bedId = null)
+        {
+            var targetRoom = !string.IsNullOrWhiteSpace(roomNo) ? roomNo : bedId;
+            if (string.IsNullOrWhiteSpace(targetRoom))
+            {
+                return Json(new { orderCount = 0, totalAmount = 0.00m });
+            }
+
+            var dashboard = await _foodService.GetMyOrdersDashboardAsync(targetRoom);
+            return Json(new
+            {
+                roomNo = targetRoom,
+                dashboard
+            });
+        }
+
+        [HttpGet]
         public async Task<IActionResult> GetOrderStatus(string orderId)
         {
             var model = await _foodService.GetOrderSuccessDetailsAsync(orderId);
@@ -216,6 +234,7 @@ namespace Dial50_MVC_Core.Controllers
             TempData["OrderType"] = orderType; TempData["Mode"] = mode; TempData["Meal"] = meal; TempData["OrderDate"] = orderdate;
             return Json(new { success = true, redirectUrl = Url.Action("ReviewOrder", "FoodDining") });
         }
+
         [HttpPost]
         public async Task<IActionResult> SubmitOrder(string roomNo, string specialInstruction, string orddate, string isPreorder, string Calories)
         {
@@ -289,6 +308,14 @@ namespace Dial50_MVC_Core.Controllers
             });
         }
 
+        [AllowAnonymous]
+        [HttpGet]
+        public async Task<IActionResult> FamilyPortal(string? bedId, string? token)
+        {
+            await PopulatePatientViewBagAsync(bedId);
+            return View();
+        }
+
         [HttpGet]
         public async Task<IActionResult> CheckOrderOtp(string orderId)
         {
@@ -307,7 +334,6 @@ namespace Dial50_MVC_Core.Controllers
             var result = await _foodService.UpdateDefaultFoodStatusAsync(roomNo, itemId, mealType);
             return Json(new { success = result });
         }
-
 
         private async Task PopulatePatientViewBagAsync(string? BedInfo)
         {
@@ -338,7 +364,6 @@ namespace Dial50_MVC_Core.Controllers
                 }
                 catch
                 {
-                    // Not encrypted — treat BedInfo as plain value
                 }
             }
 

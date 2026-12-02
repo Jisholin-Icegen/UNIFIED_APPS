@@ -3,36 +3,8 @@
   "WorkspaceRootPath": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\wwwroot\\js\\unified-ai-host.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\wwwroot\\js\\unified-ai-host.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\home\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\home\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\shared\\_footer.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\shared\\_footer.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\tracking\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\tracking\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\myrequests\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\myrequests\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\_viewstart.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\_viewstart.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\_viewimports.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\_viewimports.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\fooddining\\patientordermode.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\fooddining\\patientordermode.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
+      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\views\\dischargefeedback\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
+      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\views\\dischargefeedback\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
     }
   ],
   "DocumentGroupContainers": [
@@ -42,7 +14,7 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 5,
+          "SelectedChildIndex": 2,
           "Children": [
             {
               "$type": "Bookmark",
@@ -54,106 +26,15 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\Tracking\\Index.cshtml",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\Tracking\\Index.cshtml",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\Tracking\\Index.cshtml",
-              "RelativeToolTip": "Dial50_MVC_Core\\Views\\Tracking\\Index.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2026-11-30T11:22:08.261Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 5,
-              "Title": "_ViewStart.cshtml",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\_ViewStart.cshtml",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\_ViewStart.cshtml",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\_ViewStart.cshtml",
-              "RelativeToolTip": "Dial50_MVC_Core\\Views\\_ViewStart.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2026-11-30T11:21:19.101Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 6,
-              "Title": "_ViewImports.cshtml",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\_ViewImports.cshtml",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\_ViewImports.cshtml",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\_ViewImports.cshtml",
-              "RelativeToolTip": "Dial50_MVC_Core\\Views\\_ViewImports.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2026-11-30T11:21:16.655Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
               "DocumentIndex": 0,
-              "Title": "unified-ai-host.js",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "RelativeToolTip": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "ViewState": "AgIAAK0HAAAAAAAAAAAswMkHAAAJAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
-              "WhenOpened": "2026-11-30T11:18:52.382Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 7,
-              "Title": "PatientOrderMode.cshtml",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\FoodDining\\PatientOrderMode.cshtml",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\FoodDining\\PatientOrderMode.cshtml",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\FoodDining\\PatientOrderMode.cshtml",
-              "RelativeToolTip": "Dial50_MVC_Core\\Views\\FoodDining\\PatientOrderMode.cshtml",
-              "ViewState": "AgIAAFoAAAAAAAAAAAAAAGkAAAAeAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2026-11-30T11:18:32.015Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 4,
               "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\MyRequests\\Index.cshtml",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\MyRequests\\Index.cshtml",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\MyRequests\\Index.cshtml",
-              "RelativeToolTip": "Dial50_MVC_Core\\Views\\MyRequests\\Index.cshtml",
-              "ViewState": "AgIAAK4AAAAAAAAAAAAAAFEBAAAJAAAAAAAAAA==",
+              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\DischargeFeedback\\Index.cshtml",
+              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\DischargeFeedback\\Index.cshtml",
+              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\DischargeFeedback\\Index.cshtml",
+              "RelativeToolTip": "Dial50_MVC_Core\\Views\\DischargeFeedback\\Index.cshtml",
+              "ViewState": "AgIAAEMBAAAAAAAAAAAAAEMBAAAwAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2026-11-30T11:16:49.49Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 1,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\Home\\Index.cshtml",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\Home\\Index.cshtml",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\Home\\Index.cshtml",
-              "RelativeToolTip": "Dial50_MVC_Core\\Views\\Home\\Index.cshtml",
-              "ViewState": "AgIAAN0LAAAAAAAAAAAAAN4LAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2026-11-30T11:05:44.962Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 2,
-              "Title": "_footer.cshtml",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\Shared\\_footer.cshtml",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Views\\Shared\\_footer.cshtml",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Views\\Shared\\_footer.cshtml",
-              "RelativeToolTip": "Dial50_MVC_Core\\Views\\Shared\\_footer.cshtml",
-              "ViewState": "AgIAADQCAAAAAAAAAAAAAD0CAAAFAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2026-11-30T10:55:36.641Z",
+              "WhenOpened": "2026-12-02T06:27:07.007Z",
               "EditorCaption": ""
             }
           ]

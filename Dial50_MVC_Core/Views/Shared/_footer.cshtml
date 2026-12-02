@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="~/fontawesome/css/all.min.css" />
 <link rel="stylesheet" href="~/css/unified-ai.css" asp-append-version="true" />
 <script src="~/js/voice-agent/config.js" asp-append-version="true"></script>
+<script src="~/js/unified-after-call.js" asp-append-version="true"></script>
 
 <style>
     .fab-wrap {
@@ -411,6 +412,8 @@
         });
     })();
 
+    var idleLookDone = typeof WeakSet === "function" ? new WeakSet() : null;
+
     function keepIdleLook(rules) {
         Array.prototype.forEach.call(rules || [], function (rule) {
             if (rule.styleSheet) {
@@ -421,6 +424,10 @@
             var selector = rule.selectorText;
             if (!selector || selector.indexOf("data-state") === -1) return;
             if (/unifiedAi|\.uai-|footerCallStateHooks|\.fab-/i.test(selector)) return;
+            if (idleLookDone) {
+                if (idleLookDone.has(rule)) return;
+                idleLookDone.add(rule);
+            }
 
             var updated = selector.replace(
                 /:not\(\[data-state="idle"\]\)|\[data-state="(idle|connecting|connected|ended)"\]/g,
@@ -448,7 +455,7 @@
 
     var UAI_SCRIPTS = {
         voice:  "@Url.Content("~/js/voice-agent/script.js")?v=3",
-        host:   "@Url.Content("~/js/unified-ai-host.js")?v=9",
+        host:   "@Url.Content("~/js/unified-ai-host.js")?v=12",
         bridge: "@Url.Content("~/js/unified-ai-bridge.js")?v=1"
     };
     var _uaiLoads = {};
@@ -510,9 +517,86 @@
         BedContext.go("MyRequests");
     }
 
-    function isMyRequestsOrTracking() {
-        var path = (window.location.pathname || "").toLowerCase().replace(/\/+$/, "");
-        return /\/(myrequests|tracking)(\/|$)/.test(path);
+    var CALL_PAGE_REDIRECTS = [
+        { test: /\/(myrequests|tracking)(\/|$)/i, page: "Home" },
+        { test: /\/mylibrary(\/|$)/i, page: "MyDailyCare/Index" }
+    ];
+
+    var CALL_PAGE_MODULES = [
+        { test: /\/fooddining(\/|$)/i, module: "food_order_type" }
+    ];
+
+    function isCallLive() {
+        var state = document.body.getAttribute("data-state");
+        return state === "connecting" || state === "connected";
+    }
+
+    function findByPath(list) {
+        var path = window.location.pathname || "";
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].test.test(path)) return list[i];
+        }
+        return null;
+    }
+
+    function redirectForCall() {
+        if (IS_HOME_HOST || IN_UNIFIED_FRAME || isCallLive()) return false;
+        var rule = findByPath(CALL_PAGE_REDIRECTS);
+        if (!rule) return false;
+        try {
+            sessionStorage.setItem("autoStartCall", "1");
+            sessionStorage.setItem("autoStartPopup", "1");
+        } catch (e) { }
+        if (window.BedContext && typeof BedContext.go === "function") {
+            BedContext.go(rule.page, { autoStartCall: "1", autoStartPopup: "1" });
+        } else {
+            window.location.href = "/" + rule.page + "?autoStartCall=1&autoStartPopup=1";
+        }
+        return true;
+    }
+
+    function cleanAutoStartParams() {
+        try {
+            var url = new URL(window.location.href);
+            if (!url.searchParams.has("autoStartCall") && !url.searchParams.has("autoStartPopup")) return;
+            url.searchParams.delete("autoStartCall");
+            url.searchParams.delete("autoStartPopup");
+            window.history.replaceState({}, "", url.toString());
+        } catch (e) { }
+    }
+
+    function startCallInPopup(moduleKey) {
+        return ensureVoiceStack().then(function () {
+            var host = window.UnifiedAIHost;
+            var startingCall = !isCallLive();
+
+            if (!IS_HOME_HOST) document.body.setAttribute("data-call-presentation", "popup");
+
+            if (startingCall) {
+                if (typeof window.setState === "function") window.setState("connecting");
+                else document.body.setAttribute("data-state", "connecting");
+                if (typeof window.setCallStatus === "function") window.setCallStatus("dialing");
+            }
+
+            if (host && typeof host.minimizeCall === "function" && (!IS_HOME_HOST || !startingCall)) {
+                host.minimizeCall();
+            }
+
+            if (moduleKey && host && typeof host.openModule === "function") {
+                host.openModule(moduleKey);
+            }
+
+            var bar = document.getElementById("unifiedAiFloatingBar");
+            if (bar && (!IS_HOME_HOST || !startingCall)) {
+                bar.hidden = false;
+                bar.classList.remove("is-minimized");
+            }
+
+            if (startingCall) window.connectToAvatarBackend();
+            cleanAutoStartParams();
+        }).catch(function (err) {
+            console.error("[voice] could not start assistant:", err);
+        });
     }
 
     function openAI(forcePopup) {
@@ -527,58 +611,10 @@
             return;
         }
 
-        if (!IS_HOME_HOST && isMyRequestsOrTracking()) {
-            try {
-                sessionStorage.setItem("autoStartCall", "1");
-                sessionStorage.setItem("autoStartPopup", "1");
-            } catch (e) { }
+        if (redirectForCall()) return;
 
-            if (window.BedContext && typeof window.BedContext.go === "function") {
-                BedContext.go("Home", { autoStartCall: "1", autoStartPopup: "1" });
-            } else {
-                var q = new URLSearchParams(window.location.search);
-                q.set("autoStartCall", "1");
-                q.set("autoStartPopup", "1");
-                window.location.href = "/Home?" + q.toString();
-            }
-            return;
-        }
-
-        ensureVoiceStack().then(function () {
-            if (!IS_HOME_HOST) document.body.setAttribute("data-call-presentation", "popup");
-
-            var state = document.body.getAttribute("data-state");
-            var startingCall = state !== "connecting" && state !== "connected";
-            if (startingCall) {
-                if (typeof window.setState === "function") window.setState("connecting");
-                else document.body.setAttribute("data-state", "connecting");
-
-                if (typeof window.setCallStatus === "function") window.setCallStatus("dialing");
-                window.connectToAvatarBackend();
-            }
-
-            if (window.UnifiedAIHost && typeof window.UnifiedAIHost.minimizeCall === "function") {
-                window.UnifiedAIHost.minimizeCall();
-            }
-
-            var bar = document.getElementById("unifiedAiFloatingBar");
-            if (bar) {
-                bar.hidden = false;
-                bar.classList.remove("is-minimized");
-            }
-
-            if (startingCall) openFoodOrderingForCall();
-        }).catch(function (err) {
-            console.error("[voice] could not start assistant:", err);
-        });
-    }
-
-    function openFoodOrderingForCall() {
-        var path = (window.location.pathname || "").toLowerCase().replace(/\/+$/, "");
-        if (!/\/fooddining(\/|$)/.test(path) || /\/fooddining\/foodordering$/.test(path)) return;
-        if (window.UnifiedAIHost && typeof window.UnifiedAIHost.openModule === "function") {
-            window.UnifiedAIHost.openModule("food_order");
-        }
+        var moduleRule = IS_HOME_HOST ? null : findByPath(CALL_PAGE_MODULES);
+        startCallInPopup(moduleRule ? moduleRule.module : null);
     }
 
     function Home() {

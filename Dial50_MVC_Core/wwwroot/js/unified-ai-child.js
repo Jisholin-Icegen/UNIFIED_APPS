@@ -159,9 +159,11 @@
     }
 
     function isSafeField(field) {
-        return !/bed|patient|room|uhid|user|token|password|doctor|physician|provider|name|email|phone|mobile|address|birth|age/i.test(
-            [field.id, field.name, field.getAttribute("aria-label"), field.getAttribute("placeholder")].join(" ")
-        ) && !field.closest("#headerPatientInfo, .patient-info, .patient-details, [data-patient-info]");
+        const identity = [field.id, field.name, field.getAttribute("aria-label"), field.getAttribute("placeholder")].join(" ");
+        const isGuestPass = !!field.closest("#guestPassModal, .guest-pass-modal")
+            || (/guest|visitor|companion/i.test(identity) && !/uhid|token|password|patient/i.test(identity));
+        return (isGuestPass || !/bed|patient|room|uhid|user|token|password|doctor|physician|provider|name|email|phone|mobile|address|birth|age/i.test(identity))
+            && !field.closest("#headerPatientInfo, .patient-info, .patient-details, [data-patient-info]");
     }
 
     function isVisible(element) {

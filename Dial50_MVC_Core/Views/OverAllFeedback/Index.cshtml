@@ -6,7 +6,7 @@
 
 <link rel="stylesheet" href="~/fontawesome/css/all.min.css" />
 <link rel="stylesheet" href="~/css/DailyCare.css" />
-<link rel="stylesheet" href="~/css/Feedback.css" />
+<link rel="stylesheet" href="~/css/Feedback.css" asp-append-version="true" />
 
 <div class="app-wrapper fb-page">
     <partial name="_header" />
@@ -60,7 +60,9 @@
 
 <div class="thankyou-overlay" id="thankyouModal">
     <div class="thankyou-modal">
-        <div class="thankyou-icon">✓</div>
+        <div class="thankyou-icon">
+            <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
+        </div>
         <h2>Thank you for sharing your experience.</h2>
         <p>Your feedback helps us serve you better.</p>
         <div class="reference" id="referenceNumber"></div>
@@ -74,7 +76,7 @@
 </div>
 
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
-<script src="~/js/Feedback.js"></script>
+<script src="~/js/Feedback.js" asp-append-version="true"></script>
 
 <script>
     function goBack() {
@@ -87,5 +89,3 @@
         }
     });
 </script>
-
-@* <script src="~/js/layout_DailyCare.js"></script> *@

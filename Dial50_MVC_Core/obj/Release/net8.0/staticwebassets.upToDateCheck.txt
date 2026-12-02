@@ -386,6 +386,7 @@ wwwroot\js\push-client.js
 wwwroot\js\Room.js
 wwwroot\js\site.js
 wwwroot\js\Tracking.js
+wwwroot\js\unified-after-call.js
 wwwroot\js\unified-ai-bridge.js
 wwwroot\js\unified-ai-child.js
 wwwroot\js\unified-ai-frame.js

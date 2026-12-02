@@ -48,6 +48,10 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGlzY2hhcmdlXEluZGV4LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/PROJECT/UNIFIED AI - EXP/jisholin-fix-unified-ai-websocket/Dial50_MVC_Core/Views/FoodDining/FamilyPortal.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRm9vZERpbmluZ1xGYW1pbHlQb3J0YWwuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/PROJECT/UNIFIED AI - EXP/jisholin-fix-unified-ai-websocket/Dial50_MVC_Core/Views/FoodDining/FoodDining.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRm9vZERpbmluZ1xGb29kRGluaW5nLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
@@ -108,8 +112,8 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTG9naW5cSW5kZXguY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
-[D:/PROJECT/UNIFIED AI - EXP/jisholin-fix-unified-ai-websocket/Dial50_MVC_Core/Views/Logisitics/Index.cshtml]
-build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTG9naXNpdGljc1xJbmRleC5jc2h0bWw=
+[D:/PROJECT/UNIFIED AI - EXP/jisholin-fix-unified-ai-websocket/Dial50_MVC_Core/Views/Logistics/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTG9naXN0aWNzXEluZGV4LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/PROJECT/UNIFIED AI - EXP/jisholin-fix-unified-ai-websocket/Dial50_MVC_Core/Views/Medication/Index.cshtml]
