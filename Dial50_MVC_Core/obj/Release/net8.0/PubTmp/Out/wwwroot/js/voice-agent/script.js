@@ -924,6 +924,12 @@ async function connectToAvatarBackend() {
 
         callSessionActive = true;
         callHasConnected = false;
+        //try {
+        //    await fetch("/FoodDining/ClearCart?roomNo=" + encodeURIComponent(getWidgetUserId()), { method: "POST" });
+        //} catch (error) {
+        //    console.warn("Could not clear the cart:", error);
+        //}
+
         resetFarewell();
         callSessionGeneration += 1;
         timeLeft = SESSION_SECONDS;

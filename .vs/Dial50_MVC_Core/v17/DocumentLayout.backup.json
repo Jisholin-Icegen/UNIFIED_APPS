@@ -1,32 +1,7 @@
 {
   "Version": 1,
   "WorkspaceRootPath": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\",
-  "Documents": [
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\wwwroot\\js\\voice-agent\\script.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\wwwroot\\js\\voice-agent\\script.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\wwwroot\\js\\unified-ai-host.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\wwwroot\\js\\unified-ai-host.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\wwwroot\\js\\unified-ai-bridge.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\wwwroot\\js\\unified-ai-bridge.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\wwwroot\\js\\unified-ai-child.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\wwwroot\\js\\unified-ai-child.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\services\\aibridgeservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\services\\aibridgeservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|d:\\project\\unified ai - exp\\jisholin-fix-unified-ai-websocket\\dial50_mvc_core\\controllers\\aibridgecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{0593005A-50DE-40C9-945F-67DB2F2373F0}|Dial50_MVC_Core\\Dial50_MVC_Core.csproj|solutionrelative:dial50_mvc_core\\controllers\\aibridgecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    }
-  ],
+  "Documents": [],
   "DocumentGroupContainers": [
     {
       "Orientation": 0,
@@ -34,7 +9,7 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 2,
+          "SelectedChildIndex": -1,
           "Children": [
             {
               "$type": "Bookmark",
@@ -43,84 +18,6 @@
             {
               "$type": "Bookmark",
               "Name": "ST:129:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 0,
-              "Title": "script.js",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\voice-agent\\script.js",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\wwwroot\\js\\voice-agent\\script.js",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\voice-agent\\script.js",
-              "RelativeToolTip": "Dial50_MVC_Core\\wwwroot\\js\\voice-agent\\script.js",
-              "ViewState": "AgIAAJgFAAAAAAAAAAAAAKoFAAACAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
-              "WhenOpened": "2026-12-04T10:40:33.55Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 1,
-              "Title": "unified-ai-host.js",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "RelativeToolTip": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-host.js",
-              "ViewState": "AgIAAN4MAAAAAAAAAAAwwPMMAAAFAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
-              "WhenOpened": "2026-12-04T10:40:15.705Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 2,
-              "Title": "unified-ai-bridge.js",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-bridge.js",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-bridge.js",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-bridge.js",
-              "RelativeToolTip": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-bridge.js",
-              "ViewState": "AgIAAGACAAAAAAAAAAAwwHUCAAAFAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
-              "WhenOpened": "2026-12-04T10:40:01.748Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 3,
-              "Title": "unified-ai-child.js",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-child.js",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-child.js",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\wwwroot\\js\\unified-ai-child.js",
-              "RelativeToolTip": "Dial50_MVC_Core\\wwwroot\\js\\unified-ai-child.js",
-              "ViewState": "AgIAACIEAAAAAAAAAAAwwDcEAAAFAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
-              "WhenOpened": "2026-12-04T10:39:39.559Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 4,
-              "Title": "AiBridgeService.cs",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Services\\AiBridgeService.cs",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Services\\AiBridgeService.cs",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Services\\AiBridgeService.cs",
-              "RelativeToolTip": "Dial50_MVC_Core\\Services\\AiBridgeService.cs",
-              "ViewState": "AgIAAAoCAAAAAAAAAAAAAB4CAAABAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-04T10:34:29.748Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 5,
-              "Title": "AiBridgeController.cs",
-              "DocumentMoniker": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Controllers\\AiBridgeController.cs",
-              "RelativeDocumentMoniker": "Dial50_MVC_Core\\Controllers\\AiBridgeController.cs",
-              "ToolTip": "D:\\PROJECT\\UNIFIED AI - EXP\\jisholin-fix-unified-ai-websocket\\Dial50_MVC_Core\\Controllers\\AiBridgeController.cs",
-              "RelativeToolTip": "Dial50_MVC_Core\\Controllers\\AiBridgeController.cs",
-              "ViewState": "AgIAALUNAAAAAAAAAAA9wMMNAAABAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-04T10:31:29.123Z",
-              "EditorCaption": ""
             }
           ]
         }

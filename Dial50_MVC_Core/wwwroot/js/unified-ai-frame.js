@@ -80,6 +80,14 @@
         return target;
     }
 
+    function hasUserGesture() {
+        try {
+            return !!(navigator.userActivation && navigator.userActivation.isActive);
+        } catch (error) {
+            return true;
+        }
+    }
+
     function isUnifiedHomePath(pathname) {
         return /\/(?:home(?:\/index)?|ai\/chat)\/?$/i.test(pathname);
     }
@@ -142,9 +150,16 @@
     }
 
     function isSafeField(field) {
-        return !/bed|patient|room|uhid|user|token|password|doctor|physician|provider|name|email|phone|mobile|address|birth|age/i.test(
-            [field.id, field.name, field.getAttribute("aria-label"), field.getAttribute("placeholder")].join(" ")
-        ) && !field.closest("#headerPatientInfo, .patient-info, .patient-details, [data-patient-info]");
+        const identity = [field.id, field.name, field.getAttribute("aria-label"), field.getAttribute("placeholder")].join(" ");
+        const inPatientInfo = !!field.closest("#headerPatientInfo, .patient-info, .patient-details, [data-patient-info]");
+        if (inPatientInfo) return false;
+        if (/uhid|token|password|passcode|otp|pin\b/i.test(identity)) return false;
+        if (field.tagName === "TEXTAREA") return true;
+        if (/remark|note|instruction|comment|special|request|preference|message|feedback/i.test(identity)) return true;
+        const isGuestPass = !!field.closest("#guestPassModal, .guest-pass-modal")
+            || (/guest|visitor|companion/i.test(identity) && !/uhid|token|password|patient/i.test(identity));
+        if (isGuestPass) return true;
+        return !/\b(bed|patient|room|uhid|user|username|token|password|doctor|physician|provider|name|email|phone|mobile|address|birth|age)\b/i.test(identity);
     }
 
     function isVisible(element) {
@@ -349,6 +364,22 @@
                 };
             });
 
+        const fieldDiagnostics = Array.from(document.querySelectorAll("input, textarea, select, [contenteditable='true']"))
+            .slice(0, 30)
+            .map(function (field) {
+                return {
+                    tag: field.tagName.toLowerCase(),
+                    type: field.type || "",
+                    id: field.id || "",
+                    name: field.name || "",
+                    placeholder: field.getAttribute("placeholder") || "",
+                    visible: isVisible(field),
+                    safe: isSafeField(field),
+                    disabled: !!field.disabled,
+                    readOnly: !!field.readOnly
+                };
+            });
+
         const choices = Array.from(document.querySelectorAll(
             "input[type='checkbox'], input[type='radio'], [role='checkbox'], [role='radio']"
         ))
@@ -481,6 +512,7 @@
                 .filter(Boolean),
             controls: controls,
             fields: fields,
+            fieldDiagnostics: fieldDiagnostics,
             choices: choices,
             items: items,
             actions: actions
@@ -780,12 +812,28 @@
             const target = keepUnifiedRoute(url);
             if (!target) throw new Error("Unified AI navigation must stay on this site.");
             if (isUnifiedHomePath(target.pathname)) {
-                window.UnifiedAIChild.showHome();
+                if (hasUserGesture()) window.UnifiedAIChild.showHome();
                 return;
             }
             window.location.href = target.toString();
         }
     };
+
+    if (window.parent !== window && window.navigation && typeof window.navigation.addEventListener === "function") {
+        window.navigation.addEventListener("navigate", function (event) {
+            if (!event.cancelable || event.hashChange || event.formData) return;
+            if (event.downloadRequest !== null && event.downloadRequest !== undefined) return;
+            if (event.navigationType !== "push" && event.navigationType !== "replace") return;
+            if (event.destination.sameDocument) return;
+            let destination;
+            try { destination = new URL(event.destination.url); } catch (error) { return; }
+            if (destination.origin !== window.location.origin) return;
+            if (isUnifiedHomePath(destination.pathname) && !isUnifiedHomePath(window.location.pathname)
+                && !event.userInitiated && !hasUserGesture()) {
+                event.preventDefault();
+            }
+        });
+    }
 
     if (window.BedContext && typeof window.BedContext.go === "function" && typeof window.BedContext.url === "function") {
         window.BedContext.go = function (page, extra) {

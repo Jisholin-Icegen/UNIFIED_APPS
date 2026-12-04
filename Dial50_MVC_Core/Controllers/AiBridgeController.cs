@@ -1119,17 +1119,33 @@ namespace Dial50_MVC_Core.Controllers
 
             if (!string.IsNullOrWhiteSpace(body.Remarks) && !isLogisticsIntent)
             {
-                if (submitting && ResolveRemarksField(_bridge.GetSnapshot(session).ScreenJson, body.FieldTarget) == null)
-                {
-                    reviewOpened = await OpenReviewScreenAsync(session, body.SubmitLabel, executed, cancellationToken);
-                }
+                await WaitForPageReadyAsync(session, null, null, cancellationToken);
 
                 var fieldId = await WaitForScreenRefAsync(
                     session,
                     s => ResolveRemarksField(s, body.FieldTarget),
                     StepWaitMs,
-                    cancellationToken)
-                    ?? ResolveFirstOrMatchingField(_bridge.GetSnapshot(session).ScreenJson, body.FieldTarget);
+                    cancellationToken);
+
+                if (string.IsNullOrEmpty(fieldId) && submitting)
+                {
+                    reviewOpened = await OpenReviewScreenAsync(session, body.SubmitLabel, executed, cancellationToken);
+                    if (reviewOpened)
+                    {
+                        await WaitForPageReadyAsync(session, null, null, cancellationToken);
+                    }
+
+                    fieldId = await WaitForScreenRefAsync(
+                        session,
+                        s => ResolveRemarksField(s, body.FieldTarget),
+                        PageReadyMaxMs,
+                        cancellationToken);
+                }
+
+                if (string.IsNullOrEmpty(fieldId))
+                {
+                    fieldId = ResolveFirstOrMatchingField(_bridge.GetSnapshot(session).ScreenJson, body.FieldTarget);
+                }
 
                 if (string.IsNullOrEmpty(fieldId))
                 {
@@ -1139,7 +1155,9 @@ namespace Dial50_MVC_Core.Controllers
                         ["error"] = "No input field available on current screen for remarks.",
                         ["route"] = session.Route,
                         ["elapsed_ms"] = swTotal.ElapsedMilliseconds,
-                        ["executed"] = executed
+                        ["executed"] = executed,
+                        ["available_options"] = ListAllAvailable(_bridge.GetSnapshot(session).ScreenJson),
+                        ["page_fields"] = ReadFieldDiagnostics(_bridge.GetSnapshot(session).ScreenJson)
                     };
                 }
 
@@ -1162,10 +1180,12 @@ namespace Dial50_MVC_Core.Controllers
                     await OpenReviewScreenAsync(session, body.SubmitLabel, executed, cancellationToken);
                 }
 
+                await WaitForPageReadyAsync(session, null, null, cancellationToken);
+
                 var submitMatch = await WaitForScreenValueAsync(
                     session,
                     s => FindDynamicSubmitAction(s, body.SubmitLabel),
-                    StepWaitMs,
+                    PageReadyMaxMs,
                     cancellationToken);
 
                 if (submitMatch == null || string.IsNullOrEmpty(submitMatch.Value.TargetId))
@@ -1272,6 +1292,7 @@ namespace Dial50_MVC_Core.Controllers
                 1500,
                 cancellationToken));
             await _bridge.WaitForScreenUpdateAsync(session, prevVer, TimeSpan.FromMilliseconds(2500), cancellationToken);
+            await WaitForPageReadyAsync(session, prevVer, review.Value.Route, cancellationToken);
             return true;
         }
 
@@ -1365,7 +1386,15 @@ namespace Dial50_MVC_Core.Controllers
                 if (IsBlockedScreenField(f)) continue;
                 var targetId = ReadString(f, "targetId");
                 var text = ReadString(f, "label") + " " + ReadString(f, "placeholder");
-                if (targetId.Length > 0 && Regex.IsMatch(text, @"remark|note|instruction|comment|special", RegexOptions.IgnoreCase))
+                if (targetId.Length > 0 && Regex.IsMatch(text, @"remark|note|instruction|comment|special|request|preference|message", RegexOptions.IgnoreCase))
+                    return targetId;
+            }
+
+            foreach (var f in ArrayItems(doc.RootElement, "fields"))
+            {
+                if (IsBlockedScreenField(f)) continue;
+                var targetId = ReadString(f, "targetId");
+                if (targetId.Length > 0 && string.Equals(ReadString(f, "type"), "textarea", StringComparison.OrdinalIgnoreCase))
                     return targetId;
             }
             return null;
@@ -1819,6 +1848,17 @@ namespace Dial50_MVC_Core.Controllers
                 }
             }
             return null;
+        }
+
+        private static object ReadFieldDiagnostics(string screenJson)
+        {
+            using var doc = JsonDocument.Parse(screenJson);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("fieldDiagnostics", out var diagnostics))
+            {
+                return diagnostics.Clone();
+            }
+            return "page did not report fieldDiagnostics";
         }
 
         private static List<string> ListAllAvailable(string screenJson)
