@@ -71,6 +71,46 @@
         else init();
     })();
 
+    // Tells the server whether this page is still loading, so it waits before acting.
+    const LOADING_IGNORE_AFTER_MS = 8000;
+    const pendingRequests = new Map();
+    let requestSequence = 0;
+
+    function trackRequest() {
+        const id = ++requestSequence;
+        pendingRequests.set(id, Date.now());
+        return function () {
+            if (pendingRequests.delete(id)) schedulePageContext(150);
+        };
+    }
+
+    function isPageLoading() {
+        if (document.readyState !== "complete") return true;
+        const cutoff = Date.now() - LOADING_IGNORE_AFTER_MS;
+        return Array.from(pendingRequests.values()).some(function (startedAt) { return startedAt > cutoff; });
+    }
+
+    if (typeof window.fetch === "function") {
+        const untrackedFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            const done = trackRequest();
+            const promise = untrackedFetch(input, init);
+            promise.then(done, done);
+            return promise;
+        };
+    }
+
+    if (window.XMLHttpRequest) {
+        const untrackedSend = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function () {
+            const done = trackRequest();
+            this.addEventListener("loadend", done, { once: true });
+            return untrackedSend.apply(this, arguments);
+        };
+    }
+
+    window.addEventListener("load", function () { schedulePageContext(150); });
+
     const BLOCKED_LABEL_REGEX = /\b(log\s*out|logout|log\s*off|sign\s*out|signout|sign\s*off|end\s*(the\s*)?(call|session)|hang\s*up|disconnect\s*call|delete\s*account|exit\s*app)\b/i;
     const BLOCKED_ROUTE_REGEX = /^\/(?:account\/)?(?:log-?out|log-?off|sign-?out|log-?in|prelanding)(?:\/|\?|$)/i;
     const BLOCKED_HINT_REGEX = /log-?out|sign-?out|log-?off|end-?call|hang-?up/i;
@@ -538,6 +578,7 @@
             .filter(Boolean);
 
         const context = {
+            loading: isPageLoading(),
             route: window.location.pathname,
             title: redactPatientIdentifiers(document.title),
             headings: Array.from(document.querySelectorAll("h1, h2, h3"))

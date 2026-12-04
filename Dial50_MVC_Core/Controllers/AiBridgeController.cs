@@ -25,6 +25,9 @@ namespace Dial50_MVC_Core.Controllers
         private const int DeviceReconnectWaitMs = 5000;
         private const int StepWaitMs = 5000;
         private const int SuccessPopupMs = 2000;
+        private const int PageReadyMaxMs = 10000;
+        private const int PageQuietMs = 700;
+        private const int PageChangeGraceMs = 3000;
         private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
 
         private static readonly ConditionalWeakTable<WebSocket, SemaphoreSlim> SendLocks = new();
@@ -694,6 +697,7 @@ namespace Dial50_MVC_Core.Controllers
             CancellationToken cancellationToken)
         {
             var swTotal = Stopwatch.StartNew();
+            await WaitForPageReadyAsync(session, null, null, cancellationToken);
             var executed = new List<Dictionary<string, object>>();
             var snap = _bridge.GetSnapshot(session);
 
@@ -785,9 +789,37 @@ namespace Dial50_MVC_Core.Controllers
             var categoryOnScreen = !string.IsNullOrWhiteSpace(body.Category)
                 && FindDynamicRouteOrAction(startScreen, NormalizeKey(body.Category)) != null;
 
+            // An intent with nothing to browse to (only submit / remarks / selects / fields) continues on the current page.
+            var continuing = string.IsNullOrWhiteSpace(body.Category)
+                && steps.Count == 0
+                && !(body.Items?.Any(i => !string.IsNullOrWhiteSpace(i.Name)) ?? false);
+            var wantedModule = NormalizeKey(body.Department ?? "").Replace(" ", "");
+            var currentPage = PageKey(session.Route);
+            var currentModule = currentPage.Split('/')[0];
+            var alreadyThere = continuing && wantedModule.Length > 0 && wantedModule == currentModule;
+
+            var targetModule = wantedModule.Length > 0 ? wantedModule : currentModule;
+            if (continuing && body.PlaceOrder == true && targetModule == "fooddining"
+                && !(currentPage == "fooddining/revieworder"
+                    || (currentPage == "fooddining/menuitems" && ReadCartCount(startScreen) != 0)))
+            {
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["error_code"] = "no_open_order",
+                    ["error"] = "No food order is open on the patient screen. Ask what the patient would like, add the items, then place the order.",
+                    ["route"] = session.Route,
+                    ["elapsed_ms"] = swTotal.ElapsedMilliseconds,
+                    ["executed"] = executed
+                };
+            }
+
             if (!string.IsNullOrWhiteSpace(body.Department)
+                && !alreadyThere
                 && !categoryOnScreen
-                && !IsLaterTargetVisible(startScreen, steps, 0, body.Items))
+                && !IsLaterTargetVisible(startScreen, steps, 0, body.Items)
+                && !(body.Selects?.Any(sel => !string.IsNullOrWhiteSpace(sel.Control) && !string.IsNullOrWhiteSpace(sel.Value)
+                    && ResolveDynamicSelect(startScreen, NormalizeKey(sel.Control), sel.Value) != null) ?? false))
             {
                 var deptQuery = NormalizeKey(body.Department);
                 var deptMatch = await WaitForScreenValueAsync(
@@ -795,6 +827,8 @@ namespace Dial50_MVC_Core.Controllers
                     s => FindDynamicRouteOrAction(s, deptQuery),
                     1200,
                     cancellationToken);
+
+                deptMatch ??= FindDepartmentRoute(_bridge.GetSnapshot(session).ScreenJson, deptQuery);
 
                 if (deptMatch == null)
                 {
@@ -1093,7 +1127,7 @@ namespace Dial50_MVC_Core.Controllers
                 var fieldId = await WaitForScreenRefAsync(
                     session,
                     s => ResolveRemarksField(s, body.FieldTarget),
-                    1500,
+                    StepWaitMs,
                     cancellationToken)
                     ?? ResolveFirstOrMatchingField(_bridge.GetSnapshot(session).ScreenJson, body.FieldTarget);
 
@@ -1257,6 +1291,52 @@ namespace Dial50_MVC_Core.Controllers
             }
         }
 
+        private static int ReadCartCount(string screenJson)
+        {
+            using var doc = JsonDocument.Parse(screenJson);
+            return TryReadCart(doc.RootElement, out var cart)
+                && cart.TryGetProperty("count", out var count)
+                && count.TryGetInt32(out var value) ? value : -1;
+        }
+
+        private async Task WaitForPageReadyAsync(AiBridgeSession session, long? afterVersion, string? expectedPath, CancellationToken cancellationToken)
+        {
+            var timer = Stopwatch.StartNew();
+            while (timer.ElapsedMilliseconds < PageReadyMaxMs)
+            {
+                var snap = _bridge.GetSnapshot(session);
+                var changed = afterVersion == null || snap.Version > afterVersion || timer.ElapsedMilliseconds >= PageChangeGraceMs;
+                var arrived = expectedPath == null || PageKey(session.Route) == PageKey(expectedPath)
+                    || timer.ElapsedMilliseconds >= PageChangeGraceMs * 2;
+                var quiet = (DateTime.UtcNow - snap.Updated).TotalMilliseconds >= PageQuietMs;
+
+                if (changed && arrived && quiet && session.SubscriberCount > 0 && !IsPageLoading(snap.ScreenJson)) return;
+
+                await Task.Delay(100, cancellationToken);
+            }
+        }
+
+        private static bool IsPageLoading(string screenJson)
+        {
+            using var doc = JsonDocument.Parse(screenJson);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("loading", out var loading)
+                && loading.ValueKind == JsonValueKind.True;
+        }
+
+        private static DynamicNavTarget? FindDepartmentRoute(string screenJson, string normalizedName)
+        {
+            using var doc = JsonDocument.Parse(screenJson);
+            foreach (var department in ArrayItems(doc.RootElement, "departments"))
+            {
+                var name = ReadString(department, "name");
+                var route = ReadString(department, "route");
+                if (NormalizeKey(name) == normalizedName && route.StartsWith('/') && !BlockedRouteRegex.IsMatch(route))
+                    return new DynamicNavTarget(route, null, name);
+            }
+            return null;
+        }
+
         private static string PageKey(string? route)
         {
             var parts = (route ?? "").Split('?')[0].ToLowerInvariant()
@@ -1317,7 +1397,11 @@ namespace Dial50_MVC_Core.Controllers
                 }
 
                 var remaining = timeoutMs - (int)deadline.ElapsedMilliseconds;
-                if (remaining <= 0) break;
+                if (remaining <= 0)
+                {
+                    if (!IsPageLoading(snap.ScreenJson) || deadline.ElapsedMilliseconds >= PageReadyMaxMs) break;
+                    remaining = 250;
+                }
 
                 await _bridge.WaitForScreenUpdateAsync(session, snap.Version, TimeSpan.FromMilliseconds(remaining), ct);
             }
@@ -1338,7 +1422,11 @@ namespace Dial50_MVC_Core.Controllers
                 if (found != null) return found;
 
                 var remaining = timeoutMs - (int)deadline.ElapsedMilliseconds;
-                if (remaining <= 0) break;
+                if (remaining <= 0)
+                {
+                    if (!IsPageLoading(snap.ScreenJson) || deadline.ElapsedMilliseconds >= PageReadyMaxMs) break;
+                    remaining = 250;
+                }
 
                 await _bridge.WaitForScreenUpdateAsync(session, snap.Version, TimeSpan.FromMilliseconds(remaining), ct);
             }
@@ -1488,6 +1576,7 @@ namespace Dial50_MVC_Core.Controllers
             int waitMs,
             CancellationToken cancellationToken)
         {
+            waitMs = Math.Max(waitMs, StepWaitMs);
             var reqId = "intent-" + Guid.NewGuid().ToString("N")[..10];
             actionObj["request_id"] = reqId;
             var json = JsonSerializer.Serialize(actionObj);
@@ -1498,7 +1587,7 @@ namespace Dial50_MVC_Core.Controllers
                 await Task.Delay(50, cancellationToken);
             }
 
-            var (startSeq, _, _) = _bridge.GetWatermarks(session);
+            var (startSeq, startVersion, _) = _bridge.GetWatermarks(session);
             var deliveries = _bridge.Publish(session, "action", json);
 
             if (deliveries == 0)
@@ -1520,12 +1609,26 @@ namespace Dial50_MVC_Core.Controllers
                 cancellationToken);
 
             var first = results.FirstOrDefault();
+            var success = first?.Success ?? false;
+
+            var kind = actionObj.TryGetValue("action", out var kindValue) ? kindValue as string : null;
+            var path = actionObj.TryGetValue("path", out var pathValue) ? pathValue as string : null;
+            var changesPage = kind == "navigate" || kind == "ui.click";
+            await WaitForPageReadyAsync(session, changesPage ? startVersion : null, path, cancellationToken);
+
+            // A page change can swallow the reply; arriving on the requested page proves the navigation worked.
+            if (!completed && path != null && PageKey(session.Route) == PageKey(path))
+            {
+                completed = true;
+                success = true;
+            }
+
             return new Dictionary<string, object>
             {
                 ["request_id"] = reqId,
                 ["deliveries"] = deliveries,
                 ["completed"] = completed,
-                ["success"] = first?.Success ?? false,
+                ["success"] = success,
                 ["error"] = first?.Error ?? ""
             };
         }
