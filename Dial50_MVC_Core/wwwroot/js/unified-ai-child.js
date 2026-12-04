@@ -93,6 +93,14 @@
         }, window.location.origin);
     }
 
+    function isTrackingPath(pathname) {
+        return /\/tracking(\/|$)/i.test(String(pathname || ""));
+    }
+
+    function openInHost(url) {
+        window.parent.postMessage({ type: "unified_ai_open_url", url: String(url) }, window.location.origin);
+    }
+
     function isUnifiedHomePath(pathname) {
         return /\/(?:home(?:\/index)?|ai\/chat)\/?$/i.test(pathname);
     }
@@ -861,9 +869,28 @@
                 window.UnifiedAIChild.showHome();
                 return;
             }
+            if (window.parent !== window && isTrackingPath(target.pathname) && !isTrackingPath(window.location.pathname)) {
+                openInHost(target.toString());
+                return;
+            }
             window.location.href = target.toString();
         }
     };
+
+    if (window.parent !== window && window.navigation && typeof window.navigation.addEventListener === "function") {
+        window.navigation.addEventListener("navigate", function (event) {
+            if (!event.cancelable || event.hashChange || event.formData) return;
+            if (event.downloadRequest !== null && event.downloadRequest !== undefined) return;
+            if (event.navigationType !== "push" && event.navigationType !== "replace") return;
+            if (event.destination.sameDocument) return;
+            let destination;
+            try { destination = new URL(event.destination.url); } catch (error) { return; }
+            if (destination.origin !== window.location.origin) return;
+            if (!isTrackingPath(destination.pathname) || isTrackingPath(window.location.pathname)) return;
+            event.preventDefault();
+            openInHost(destination.toString());
+        });
+    }
 
     if (window.BedContext && typeof window.BedContext.go === "function" && typeof window.BedContext.url === "function") {
         window.BedContext.go = function (page, extra) {
@@ -942,6 +969,70 @@
         const detail = event.detail || {};
         respond(detail.action, detail.success, detail.result, detail.error);
     });
+
+    (function setupFrameScrollOnlyLock() {
+        const style = document.createElement("style");
+        style.id = "unifiedAiChildScrollLockStyle";
+        style.textContent =
+            "html,body{overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-x pan-y!important}" +
+            "body.uai-call-locked button:not(.video-overlay button):not(#videoModal button):not(#videoPopup button)," +
+            "body.uai-call-locked a[href]:not(.video-overlay a):not(#videoModal a):not(#videoPopup a)," +
+            "body.uai-call-locked [role='button']:not(.video-overlay [role='button'])," +
+            "body.uai-call-locked [role='tab']," +
+            "body.uai-call-locked [onclick]:not(.video-overlay [onclick])," +
+            "body.uai-call-locked [data-action]:not(.video-overlay [data-action])," +
+            "body.uai-call-locked [data-route],body.uai-call-locked [data-page]," +
+            "body.uai-call-locked input,body.uai-call-locked select,body.uai-call-locked textarea,body.uai-call-locked label," +
+            "body.uai-call-locked .service-card,body.uai-call-locked .order-card,body.uai-call-locked .selection-card," +
+            "body.uai-call-locked .timing-card,body.uai-call-locked .food-card,body.uai-call-locked .menu-card-v2," +
+            "body.uai-call-locked .rec-card,body.uai-call-locked .meal-select-pill,body.uai-call-locked .meal-tab-box," +
+            "body.uai-call-locked .card,body.uai-call-locked .rating-option{" +
+            "pointer-events:none!important;cursor:default!important}" +
+            "body.uai-call-locked .video-overlay,body.uai-call-locked .video-overlay *," +
+            "body.uai-call-locked #videoModal,body.uai-call-locked #videoModal *," +
+            "body.uai-call-locked #videoPopup,body.uai-call-locked #videoPopup *{" +
+            "pointer-events:auto!important}";
+        (document.head || document.documentElement).appendChild(style);
+
+        function isLocked() {
+            try {
+                if (window.parent && window.parent.document && window.parent.document.body) {
+                    return window.parent.document.body.classList.contains("uai-call-locked");
+                }
+            } catch (e) { }
+            return document.body && document.body.classList.contains("uai-call-locked");
+        }
+
+        function syncLockClass() {
+            if (document.body) document.body.classList.toggle("uai-call-locked", isLocked());
+        }
+
+        ["click", "dblclick", "contextmenu", "submit"].forEach(function (type) {
+            document.addEventListener(type, function (event) {
+                if (!isLocked() || !event.isTrusted) return;
+                const el = event.target instanceof Element ? event.target : null;
+                if (el && el.closest(".video-overlay, #videoModal, #videoPopup, [data-video-popup='true']")) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }, true);
+        });
+
+        document.addEventListener("keydown", function (event) {
+            if (!isLocked() || !event.isTrusted) return;
+            if (event.key !== "Enter" && event.key !== " ") return;
+            const el = event.target instanceof Element ? event.target : null;
+            if (el && el.closest(".video-overlay, #videoModal, #videoPopup, [data-video-popup='true']")) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", syncLockClass, { once: true });
+        } else {
+            syncLockClass();
+        }
+        setInterval(syncLockClass, 250);
+    })();
 
     window.parent.postMessage({ type: "unified_ai_frame_ready" }, window.location.origin);
     sendPageContext(true);

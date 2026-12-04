@@ -57,5 +57,9 @@ namespace Dial50_MVC_Core.Repositories
         Task UpdateGuestPassSmsStatusAsync(int guestPassId, bool sent, string response);
         Task<bool> UpdateGuestPassDecisionAsync(int guestPassId, string process);
         Task<LoginPatientResult> LoginByRoomNoAsync(string roomNo);
+        Task<List<LogisticsLocationDto>> GetLogisticsLocationsAsync(string bedNo = "");
+        Task<LogisticsCreateResult> CreateLogisticsRequestAsync(LogisticsCreateRequest request);
+    
     }
 }
+

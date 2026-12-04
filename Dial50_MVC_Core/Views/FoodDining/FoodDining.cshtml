@@ -190,7 +190,7 @@
                         <img src="/images/voice-agent/arrow.png" alt="Back" style="width:16px;height:16px;object-fit:contain;filter:brightness(0) invert(1);" />
                     </button>
                     <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;">
-                        <h3 style="margin:0;font-size:clamp(16px,2.2vw,18px);font-weight:800;line-height:1.3;color:#172b4d;">Order with Thara</h3>
+                        <h3 style="margin:0;font-size:clamp(16px,2.2vw,18px);font-weight:800;line-height:1.3;color:#172b4d;">Order with Alice</h3>
                         <span style="display:block;font-size:clamp(10px,1.5vw,11px);font-weight:400;line-height:1.4;color:#8498b8;">AI-powered food ordering service</span>
                     </div>
                 </div>
@@ -199,10 +199,10 @@
             <div style="position:relative;flex:1 1 0;min-height:0;min-width:0;width:100%;overflow:hidden;background:#0f172a;">
                 <div id="voiceLoadingOverlay">
                     <div class="thara-spinner"></div>
-                    <div class="thara-loading-text">Connecting to Thara...</div>
+                    <div class="thara-loading-text">Connecting to Alice...</div>
                     <div class="thara-loading-subtext">Setting up your AI voice assistant</div>
                 </div>
-                <iframe id="voiceAgentIframe" src="about:blank" title="Thara Voice Ordering Assistant" allow="microphone;camera;autoplay" allowfullscreen style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:0;min-height:0;border:none;background:#0f172a;"></iframe>
+                <iframe id="voiceAgentIframe" src="about:blank" title="Alice Voice Ordering Assistant" allow="microphone;camera;autoplay" allowfullscreen style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:0;min-height:0;border:none;background:#0f172a;"></iframe>
                 <video id="iosWakeLockVideo" loop muted playsinline style="display:none; width:1px; height:1px; position:absolute;">
                     <source src="data:video/mp4;base64,AAAAHGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAAr1tZGF0AAACrgYF//+q3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCAtIHkgNC4yLjAgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgzOjB4MTEzIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0xIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0xIGtleWludD0yNTAga2V5aW50X21pbj0yNSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAA9liIQAV/4B7A0A3v4AAAAA" type="video/mp4">
                 </video>
@@ -211,7 +211,7 @@
             <div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px clamp(12px,3vw,20px);padding-bottom:max(10px,env(safe-area-inset-bottom));background:#ffffff;border-top:1px solid #e2e8f0;box-sizing:border-box;">
                 <div style="display:flex;align-items:center;gap:8px;color:#64748b;font-size:12px;font-weight:600;min-width:0;">
                     <span style="display:inline-block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,0.12);"></span>
-                    <span>Thara Voice Assistant</span>
+                    <span>Alice Voice Assistant</span>
                 </div>
                 <button type="button" onclick="closeVoiceAgent()" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:11px 20px;background:linear-gradient(135deg,#e2e5e9,#cbd0d8);color:#374151;border:1px solid #b8c0ca;border-radius:30px;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 4px 10px rgba(15,23,42,0.12);transition:all 0.2s ease;">
                     <i class="fa-solid fa-utensils" style="color:#4b5563;font-size:14px;"></i>

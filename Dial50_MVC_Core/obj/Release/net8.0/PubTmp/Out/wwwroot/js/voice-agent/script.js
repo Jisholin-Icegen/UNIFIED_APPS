@@ -828,7 +828,9 @@ window.addEventListener("pagehide", function () {
 (function () {
     try {
         var previous = JSON.parse(localStorage.getItem(VOICE_DEBUG_KEY) || "[]");
-        if (previous.length) console.warn("[voice-debug] events saved from earlier page loads (run showVoiceDebug() for a table):", previous.slice(-8));
+        if (previous.length) {
+            void previous.slice(-8);
+        }
     } catch (e) { }
 })();
 
@@ -856,12 +858,12 @@ function sendTextSafely(socket, message) {
             var slim = Object.assign({}, message.context);
             ["items", "actions", "choices", "fields", "controls", "headings"].some(function (key) {
                 if (!Array.isArray(slim[key])) return false;
-                while (slim[key].length > 5 && JSON.stringify({ type: "app_context", context: slim }).length > MAX_APP_MESSAGE_CHARS) {
+                while (slim[key].length > 5 && JSON.stringify(Object.assign({}, message, { context: slim })).length > MAX_APP_MESSAGE_CHARS) {
                     slim[key] = slim[key].slice(0, Math.floor(slim[key].length * 0.7));
                 }
-                return JSON.stringify({ type: "app_context", context: slim }).length <= MAX_APP_MESSAGE_CHARS;
+                return JSON.stringify(Object.assign({}, message, { context: slim })).length <= MAX_APP_MESSAGE_CHARS;
             });
-            encoded = JSON.stringify({ type: "app_context", context: slim });
+            encoded = JSON.stringify(Object.assign({}, message, { context: slim }));
         }
         if (encoded.length > MAX_APP_MESSAGE_CHARS) {
             console.warn("Voice message dropped: still " + encoded.length + " chars after trimming.");
@@ -1094,7 +1096,7 @@ async function connectToAvatarBackend() {
                 }
 
                 default:
-                    console.warn("[voice] unhandled server message:", String(event.data).slice(0, 500));
+
                     break;
             }
         };
@@ -1286,14 +1288,13 @@ function initializeAvatarEvents() {
 
     if (endChatBtn) {
         endChatBtn.addEventListener("click", function () {
-            console.log("Dial50: End Chat clicked");
+
             endChat("ended");
         });
     }
 
     if (homeBtn) {
         homeBtn.addEventListener("click", function () {
-            console.log("Dial50: Home clicked");
             var state = body.getAttribute("data-state");
             if (callSessionActive || state === "connecting" || state === "connected") {
                 if (window.UnifiedAIHost && typeof window.UnifiedAIHost.minimizeCall === "function") {
@@ -1309,7 +1310,7 @@ function initializeAvatarEvents() {
 
     if (micBtn) {
         micBtn.addEventListener("click", function () {
-            console.log("Dial50: Mic clicked");
+
             micMuted = !micMuted;
             micBtn.classList.toggle("muted", micMuted);
             if (micNode) {
@@ -1320,14 +1321,14 @@ function initializeAvatarEvents() {
 
     if (speakerBtn) {
         speakerBtn.addEventListener("click", function () {
-            console.log("Dial50: Speaker clicked");
+
             toggleSpeaker();
         });
     }
 
     if (assistantBackBtn) {
         assistantBackBtn.addEventListener("click", function () {
-            console.log("Dial50: Assistant Back clicked");
+
             var state = body.getAttribute("data-state");
             if (callSessionActive || state === "connecting" || state === "connected") {
                 if (window.UnifiedAIHost && typeof window.UnifiedAIHost.minimizeCall === "function") {
@@ -1344,7 +1345,7 @@ function initializeAvatarEvents() {
 
     if (idleBtn) {
         idleBtn.addEventListener("click", function () {
-            console.log("Dial50: Start Call clicked");
+
             var state = body.getAttribute("data-state");
 
             if (state === "connecting" || state === "connected") {
@@ -1366,7 +1367,7 @@ function initializeAvatarEvents() {
 
     if (endedMicBtn) {
         endedMicBtn.addEventListener("click", function () {
-            console.log("Dial50: Ended Mic / Start Again clicked");
+
             if (idleBtn) {
                 idleBtn.click();
             }

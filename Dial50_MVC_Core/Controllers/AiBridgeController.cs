@@ -2,13 +2,13 @@
 using System.Diagnostics;
 using System.Linq;
 using System.Net.WebSockets;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
-using System.Runtime.CompilerServices;
 using Dial50_MVC_Core.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,11 +28,12 @@ namespace Dial50_MVC_Core.Controllers
         private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
 
         private static readonly ConditionalWeakTable<WebSocket, SemaphoreSlim> SendLocks = new();
+        private static readonly ConditionalWeakTable<WebSocket, string> AgentBindings = new();
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> IntentLocks = new(StringComparer.Ordinal);
 
         private static readonly string[] IntentProperties =
         {
-            "department", "category", "items", "remarks", "steps", "selects",
+            "department", "category", "items", "remarks", "steps", "selects", "fields",
             "submit", "place_order", "submit_label", "close_modal", "intents"
         };
 
@@ -162,6 +163,7 @@ namespace Dial50_MVC_Core.Controllers
         public async Task BedWebSocket(
             string bedId,
             [FromQuery(Name = "api_key")] string? apiKey,
+            [FromQuery(Name = "session_id")] string? agentSessionId,
             CancellationToken cancellationToken)
         {
             if (!HttpContext.WebSockets.IsWebSocketRequest)
@@ -195,11 +197,12 @@ namespace Dial50_MVC_Core.Controllers
             {
                 var connId = Guid.NewGuid().ToString("N");
                 var bucket = AgentSockets.GetOrAdd(bedId, _ => new ConcurrentDictionary<string, WebSocket>());
+                if (!string.IsNullOrWhiteSpace(agentSessionId)) AgentBindings.AddOrUpdate(ws, agentSessionId.Trim());
                 bucket[connId] = ws;
 
                 try
                 {
-                    var initialSession = ResolveBedSession(bedId);
+                    var initialSession = ResolveTargetSession(bedId, agentSessionId);
                     if (initialSession != null)
                     {
                         await SendTextAsync(ws, BuildScreenPushEnvelope(initialSession, true), cancellationToken);
@@ -275,15 +278,9 @@ namespace Dial50_MVC_Core.Controllers
 
             AiBridgeSession? session = null;
             var reqSessionId = ReadString(root, "session_id");
-            if (AiBridgeService.IsValidSessionId(reqSessionId))
-            {
-                var candidate = _bridge.Find(reqSessionId.Trim());
-                if (candidate != null && candidate.SubscriberCount > 0 && (string.IsNullOrWhiteSpace(candidate.BedId) || candidate.BedId == bedId))
-                {
-                    session = candidate;
-                }
-            }
-            session ??= ResolveBedSession(bedId);
+            if (!string.IsNullOrWhiteSpace(reqSessionId)) AgentBindings.AddOrUpdate(ws, reqSessionId.Trim());
+            else if (AgentBindings.TryGetValue(ws, out var boundId)) reqSessionId = boundId;
+            session = ResolveTargetSession(bedId, reqSessionId);
 
             if (session == null)
             {
@@ -403,7 +400,7 @@ namespace Dial50_MVC_Core.Controllers
                                 if (newVersion != prevVersion && !string.IsNullOrWhiteSpace(session.BedId))
                                 {
                                     var payload = BuildScreenPushEnvelope(session, true);
-                                    await BroadcastToAgentsAsync(session.BedId, payload, cancellationToken);
+                                    await BroadcastToAgentsAsync(session, payload, cancellationToken);
                                 }
                             }
                         }
@@ -448,7 +445,7 @@ namespace Dial50_MVC_Core.Controllers
                                     ["message"] = msg,
                                     ["rule"] = ConfirmedRule
                                 });
-                                await BroadcastToAgentsAsync(session.BedId, confirmMsg, cancellationToken);
+                                await BroadcastToAgentsAsync(session, confirmMsg, cancellationToken);
                             }
                         }
                         else if (type == "ping")
@@ -476,25 +473,26 @@ namespace Dial50_MVC_Core.Controllers
             [FromQuery(Name = "compact")] bool? compact,
             [FromQuery(Name = "since_version")] long? sinceVersion,
             [FromQuery(Name = "limit")] int? limit,
-            [FromQuery(Name = "include_items")] bool includeItems)
+            [FromQuery(Name = "include_items")] bool includeItems,
+            [FromQuery(Name = "session_id")] string? sessionId = null)
         {
             var denied = RequireAccess(out var tenant);
             if (denied != null) return denied;
             bedId = ScopedBed(tenant, bedId);
 
-            var session = ResolveBedSession(bedId);
+            var session = ResolveTargetSession(bedId, sessionId);
             if (session == null) return NotFound(new Dictionary<string, object> { ["error"] = "No device has published a screen for bed_id " + bedId + " yet." });
             return OptionsFor(session, includeRaw, afterSeq, compact ?? true, sinceVersion, limit, includeItems);
         }
 
         [HttpGet("bed/{bedId}/confirmations")]
-        public IActionResult BedConfirmations(string bedId, [FromQuery(Name = "after_seq")] long? afterSeq)
+        public IActionResult BedConfirmations(string bedId, [FromQuery(Name = "after_seq")] long? afterSeq, [FromQuery(Name = "session_id")] string? sessionId = null)
         {
             var denied = RequireAccess(out var tenant);
             if (denied != null) return denied;
             bedId = ScopedBed(tenant, bedId);
 
-            var session = ResolveBedSession(bedId);
+            var session = ResolveTargetSession(bedId, sessionId);
             if (session == null) return NotFound(new Dictionary<string, object> { ["error"] = "No device has published a screen for bed_id " + bedId + " yet." });
 
             var rows = FormatConfirmationRows(_bridge.GetConfirmations(session, afterSeq ?? 0));
@@ -523,12 +521,8 @@ namespace Dial50_MVC_Core.Controllers
                 {
                     return Conflict(new Dictionary<string, object> { ["error"] = "session_id belongs to bed_id " + candidate.BedId + ", not " + bedId + "." });
                 }
-                if (candidate != null && candidate.SubscriberCount > 0)
-                {
-                    session = candidate;
-                }
             }
-            session ??= ResolveBedSession(bedId);
+            session = ResolveTargetSession(bedId, body?.SessionId);
             if (session == null) return NotFound(new Dictionary<string, object> { ["error"] = "No device has published a screen for bed_id " + bedId + " yet." });
             return await ActionsForAsync(session, body, cancellationToken);
         }
@@ -544,7 +538,7 @@ namespace Dial50_MVC_Core.Controllers
                 return BadRequest(new Dictionary<string, object> { ["error"] = "bed_id is required." });
 
             body.BedId = ScopedBed(tenant, body.BedId);
-            var session = ResolveBedSession(body.BedId);
+            var session = ResolveTargetSession(body.BedId, body.SessionId);
             if (session == null)
                 return NotFound(new Dictionary<string, object> { ["error"] = "No active session found for bed_id " + body.BedId });
 
@@ -636,6 +630,64 @@ namespace Dial50_MVC_Core.Controllers
             }
         }
 
+        private static Dictionary<string, string> ExtractLogisticsFieldMap(
+            List<AiDynamicField>? fields,
+            out List<AiDynamicField> remainingFields)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            remainingFields = new List<AiDynamicField>();
+            if (fields == null) return map;
+
+            foreach (var f in fields)
+            {
+                if (f == null || string.IsNullOrWhiteSpace(f.Label) || f.Value == null) continue;
+                var lbl = f.Label.Trim();
+                var k = lbl.ToLowerInvariant();
+                var val = f.Value.Trim();
+
+                if (k.Contains("request date"))
+                {
+                    map["requestDate"] = val;
+                }
+                else if (k.Contains("request time"))
+                {
+                    map["requestTime"] = val;
+                }
+                else if (k.Contains("license plate") || k.Contains("vehicle"))
+                {
+                    map["vehicleNumber"] = val;
+                }
+                else if (k.Contains("entrance") || k.Contains("pickup") || k.Contains("valet location"))
+                {
+                    map["pickupLocation"] = val;
+                    map["location"] = val;
+                }
+                else if (k.Contains("phone") || k.Contains("contact"))
+                {
+                    map["contactNo"] = val;
+                    map["phone"] = val;
+                }
+                else if (k.Contains("destination"))
+                {
+                    map["destination"] = val;
+                }
+                else if (k.Contains("reason"))
+                {
+                    map["reason"] = val;
+                }
+                else if (k.Contains("special instruction") || k.Contains("valet instruction") || k.Contains("additional detail"))
+                {
+                    map["remarks"] = val;
+                }
+                else
+                {
+                    remainingFields.Add(f);
+                }
+            }
+
+            return map;
+        }
+
         private async Task<Dictionary<string, object>> ExecuteIntentCoreAsync(
             AiBridgeSession session,
             AiRunIntentPost body,
@@ -644,6 +696,21 @@ namespace Dial50_MVC_Core.Controllers
             var swTotal = Stopwatch.StartNew();
             var executed = new List<Dictionary<string, object>>();
             var snap = _bridge.GetSnapshot(session);
+
+            var isLogisticsIntent = string.Equals(body.Department?.Trim(), "Logistics", StringComparison.OrdinalIgnoreCase)
+                || PageKey(session.Route).StartsWith("logistics", StringComparison.OrdinalIgnoreCase);
+
+            Dictionary<string, string>? logisticsExtra = null;
+            List<AiDynamicField>? screenFieldsToFill = body.Fields;
+
+            if (isLogisticsIntent && body.Fields != null && body.Fields.Count > 0)
+            {
+                logisticsExtra = ExtractLogisticsFieldMap(body.Fields, out screenFieldsToFill);
+                if (logisticsExtra.TryGetValue("remarks", out var extractedRemarks) && string.IsNullOrWhiteSpace(body.Remarks))
+                {
+                    body.Remarks = extractedRemarks;
+                }
+            }
 
             if (body.CloseModal == true)
             {
@@ -672,6 +739,46 @@ namespace Dial50_MVC_Core.Controllers
                     cancellationToken));
                 await _bridge.WaitForScreenUpdateAsync(session, prevVer, TimeSpan.FromMilliseconds(1500), cancellationToken);
             }
+
+            var dept = body.Department?.Trim() ?? "";
+            var useLogisticsForm =
+                (dept.Equals("Logistics", StringComparison.OrdinalIgnoreCase)
+                    || (dept.Length == 0 && PageKey(session.Route).StartsWith("logistics", StringComparison.OrdinalIgnoreCase)))
+                && !string.IsNullOrWhiteSpace(body.Category)
+                && !body.Category.Contains("guest pass", StringComparison.OrdinalIgnoreCase);
+
+            if (useLogisticsForm)
+            {
+                var payload = new Dictionary<string, object>
+                {
+                    ["action"] = "request.create",
+                    ["module"] = "logistics",
+                    ["category"] = body.Category!.Trim(),
+                    ["remarks"] = body.Remarks?.Trim() ?? "",
+                    ["submit"] = body.Submit == true || body.PlaceOrder == true
+                        || !string.IsNullOrWhiteSpace(body.SubmitLabel)
+                };
+
+                if (logisticsExtra != null)
+                {
+                    foreach (var kv in logisticsExtra) payload.TryAdd(kv.Key, kv.Value);
+                }
+
+                var previousVersion = _bridge.GetScreenVersion(session);
+                executed.Add(await DispatchAndWaitAsync(session, payload, 12000, cancellationToken));
+                await _bridge.WaitForScreenUpdateAsync(session, previousVersion, TimeSpan.FromMilliseconds(1500), cancellationToken);
+
+                return new Dictionary<string, object>
+                {
+                    ["ok"] = executed.All(e => e.TryGetValue("success", out var s) && s is true),
+                    ["bed_id"] = session.BedId,
+                    ["route"] = session.Route,
+                    ["screen_version"] = _bridge.GetSnapshot(session).Version,
+                    ["elapsed_ms"] = swTotal.ElapsedMilliseconds,
+                    ["executed"] = executed
+                };
+            }
+
             var steps = body.Steps?.Where(s => !string.IsNullOrWhiteSpace(s)).ToList() ?? new List<string>();
 
             var startScreen = _bridge.GetSnapshot(session).ScreenJson;
@@ -770,6 +877,8 @@ namespace Dial50_MVC_Core.Controllers
                 await _bridge.WaitForScreenUpdateAsync(session, prevVer, TimeSpan.FromMilliseconds(2500), cancellationToken);
             }
 
+            var submitting = body.Submit == true || body.PlaceOrder == true || !string.IsNullOrWhiteSpace(body.SubmitLabel);
+
             if (!string.IsNullOrWhiteSpace(body.Category))
             {
                 var wantCat = NormalizeKey(body.Category);
@@ -793,15 +902,28 @@ namespace Dial50_MVC_Core.Controllers
                 }
 
                 var prevVer = _bridge.GetScreenVersion(session);
+                var clickPayload = new Dictionary<string, object>
+                {
+                    ["action"] = "ui.click",
+                    ["targetId"] = catMatch.Value.TargetId,
+                    ["label"] = catMatch.Value.Label,
+                    ["category"] = body.Category,
+                    ["remarks"] = body.Remarks ?? "",
+                    ["submit"] = submitting
+                };
+
+                if (logisticsExtra != null)
+                {
+                    foreach (var kv in logisticsExtra)
+                    {
+                        clickPayload[kv.Key] = kv.Value;
+                    }
+                }
+
                 executed.Add(await DispatchAndWaitAsync(
                     session,
-                    new Dictionary<string, object>
-                    {
-                        ["action"] = "ui.click",
-                        ["targetId"] = catMatch.Value.TargetId,
-                        ["label"] = catMatch.Value.Label
-                    },
-                    1500,
+                    clickPayload,
+                    submitting ? 2500 : 1500,
                     cancellationToken));
                 await _bridge.WaitForScreenUpdateAsync(session, prevVer, TimeSpan.FromMilliseconds(2000), cancellationToken);
             }
@@ -923,9 +1045,9 @@ namespace Dial50_MVC_Core.Controllers
                 }
             }
 
-            if (body.Fields != null)
+            if (screenFieldsToFill != null)
             {
-                foreach (var field in body.Fields.Where(f => !string.IsNullOrWhiteSpace(f.Label) && f.Value != null))
+                foreach (var field in screenFieldsToFill.Where(f => !string.IsNullOrWhiteSpace(f.Label) && f.Value != null))
                 {
                     var wantField = field.Label!;
                     var fieldRef = await WaitForScreenRefAsync(
@@ -959,10 +1081,9 @@ namespace Dial50_MVC_Core.Controllers
                 }
             }
 
-            var submitting = body.Submit == true || body.PlaceOrder == true || !string.IsNullOrWhiteSpace(body.SubmitLabel);
             var reviewOpened = false;
 
-            if (!string.IsNullOrWhiteSpace(body.Remarks))
+            if (!string.IsNullOrWhiteSpace(body.Remarks) && !isLogisticsIntent)
             {
                 if (submitting && ResolveRemarksField(_bridge.GetSnapshot(session).ScreenJson, body.FieldTarget) == null)
                 {
@@ -1000,7 +1121,7 @@ namespace Dial50_MVC_Core.Controllers
                     cancellationToken));
             }
 
-            if (submitting)
+            if (submitting && !isLogisticsIntent)
             {
                 if (!reviewOpened)
                 {
@@ -1250,7 +1371,7 @@ namespace Dial50_MVC_Core.Controllers
             var newVersion = _bridge.GetScreenVersion(session);
             if (newVersion != prevVersion && !string.IsNullOrWhiteSpace(session.BedId))
             {
-                await BroadcastToAgentsAsync(session.BedId, BuildScreenPushEnvelope(session, true), cancellationToken);
+                await BroadcastToAgentsAsync(session, BuildScreenPushEnvelope(session, true), cancellationToken);
             }
             return Ok(new Dictionary<string, object> { ["ok"] = true, ["screen_version"] = newVersion });
         }
@@ -1301,7 +1422,7 @@ namespace Dial50_MVC_Core.Controllers
                     ["message"] = Trim(body.Message, 300),
                     ["rule"] = ConfirmedRule
                 });
-                await BroadcastToAgentsAsync(session.BedId, confirmMsg, cancellationToken);
+                await BroadcastToAgentsAsync(session, confirmMsg, cancellationToken);
             }
             return Ok(new Dictionary<string, object> { ["ok"] = true });
         }
@@ -1706,9 +1827,37 @@ namespace Dial50_MVC_Core.Controllers
             for (var i = 0; i < suggestions.Count; i++)
             {
                 var label = CleanLabel(ReadString(suggestions[i], "label"), 80);
-                if (label.Length == 0 || IsBlockedLabel(label)) continue;
+                if (label.Length == 0)
+                {
+                    return JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["type"] = "action_response",
+                        ["accepted"] = false,
+                        ["request_id"] = requestId,
+                        ["error"] = "suggestions[" + i + "]: label is required."
+                    });
+                }
+                if (IsBlockedLabel(label))
+                {
+                    return JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["type"] = "action_response",
+                        ["accepted"] = false,
+                        ["request_id"] = requestId,
+                        ["error"] = "suggestions[" + i + "]: blocked action label."
+                    });
+                }
                 if (!suggestions[i].TryGetProperty("action", out var sugAct)) continue;
-                if (!TryBuildAction(sugAct, requestId + "-s" + (i + 1), currentScreen, knownIds, out var json, out _, out _, out _, out _, out _, out _)) continue;
+                if (!TryBuildAction(sugAct, requestId + "-s" + (i + 1), currentScreen, knownIds, out var json, out _, out _, out _, out _, out _, out var sugError))
+                {
+                    return JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["type"] = "action_response",
+                        ["accepted"] = false,
+                        ["request_id"] = requestId,
+                        ["error"] = "suggestions[" + i + "].action: " + sugError
+                    });
+                }
                 using var parsed = JsonDocument.Parse(json);
                 suggestionRows.Add(new Dictionary<string, object> { ["label"] = label, ["action"] = parsed.RootElement.Clone() });
             }
@@ -1857,11 +2006,16 @@ namespace Dial50_MVC_Core.Controllers
             return JsonSerializer.Serialize(envelope);
         }
 
-        private async Task BroadcastToAgentsAsync(string bedId, string text, CancellationToken cancellationToken)
+        private async Task BroadcastToAgentsAsync(AiBridgeSession source, string text, CancellationToken cancellationToken)
         {
+            var bedId = source.BedId;
+            var ownerId = ResolveBedSession(bedId)?.SessionId;
             if (!AgentSockets.TryGetValue(bedId, out var bucket) || bucket.IsEmpty) return;
             foreach (var pair in bucket)
             {
+                var targetId = AgentBindings.TryGetValue(pair.Value, out var boundId) ? boundId : ownerId;
+                if (targetId != source.SessionId) continue;
+
                 if (pair.Value.State == WebSocketState.Open)
                 {
                     try
@@ -2040,10 +2194,22 @@ namespace Dial50_MVC_Core.Controllers
         private AiBridgeSession? ResolveBedSession(string bedId)
         {
             var sessions = _bridge.List(bedId);
-            return sessions.FirstOrDefault(s => s.CallActive && s.SubscriberCount > 0)
+            return sessions.Where(s => s.CallActive && s.SubscriberCount > 0).OrderBy(s => s.CallStartedUtc).FirstOrDefault()
                 ?? sessions.FirstOrDefault(s => s.SubscriberCount > 0)
                 ?? sessions.FirstOrDefault(s => s.CallActive)
                 ?? sessions.FirstOrDefault();
+        }
+
+        private AiBridgeSession? ResolveTargetSession(string bedId, string? sessionId)
+        {
+            if (string.IsNullOrWhiteSpace(sessionId)) return ResolveBedSession(bedId);
+
+            var id = sessionId.Trim();
+            if (!AiBridgeService.IsValidSessionId(id)) return null;
+
+            var session = _bridge.Find(id);
+            if (session == null || session.SubscriberCount == 0) return null;
+            return string.IsNullOrWhiteSpace(session.BedId) || session.BedId == bedId ? session : null;
         }
 
         private static void AttachView(Dictionary<string, object> target, OptionsView view)
@@ -2209,8 +2375,8 @@ namespace Dial50_MVC_Core.Controllers
 
             if (!publishedOnce && actionJson.Count > 0)
             {
-                var reconnectDeadline = Stopwatch.StartNew();
-                while (reconnectDeadline.ElapsedMilliseconds < 800 && session.SubscriberCount == 0 && !cancellationToken.IsCancellationRequested)
+                var swReconnect = Stopwatch.StartNew();
+                while (swReconnect.ElapsedMilliseconds < 800 && session.SubscriberCount == 0 && !cancellationToken.IsCancellationRequested)
                 {
                     await Task.Delay(25, cancellationToken);
                 }
@@ -3168,6 +3334,7 @@ namespace Dial50_MVC_Core.Controllers
 
     public sealed class AiRunIntentPost
     {
+        [JsonPropertyName("session_id")] public string? SessionId { get; set; }
         [JsonPropertyName("bed_id")] public string? BedId { get; set; }
         [JsonPropertyName("department")] public string? Department { get; set; }
         [JsonPropertyName("category")] public string? Category { get; set; }

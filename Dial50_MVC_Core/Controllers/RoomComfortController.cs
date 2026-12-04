@@ -12,27 +12,27 @@ namespace Dial50_MVC_Core.Controllers
         private readonly ILogger<HomeController> _logger;
         private readonly LandingProtector _protector;
         private readonly LoocAISettings _loocAI;
-        private readonly DepartmentSettings _departments;
         private readonly ITypeRepository _TypeRepository;
         private readonly IBedService _bedService;
         private readonly IPatientRepository _patientRepository;
+        private readonly IConfiguration _config;
 
         public RoomComfortController(
             ILogger<HomeController> logger,
             LandingProtector protector,
             IOptions<LoocAISettings> options,
-            IOptions<DepartmentSettings> departments,
             ITypeRepository TypeRepository,
             IBedService bedService,
-            IPatientRepository patientRepository)
+            IPatientRepository patientRepository,
+            IConfiguration config)
         {
             _logger = logger;
             _protector = protector;
             _loocAI = options.Value;
-            _departments = departments.Value;
             _TypeRepository = TypeRepository;
             _bedService = bedService;
             _patientRepository = patientRepository;
+            _config = config;
         }
 
         public async Task<IActionResult> Index(string? BedInfo, string? region)
@@ -111,7 +111,7 @@ namespace Dial50_MVC_Core.Controllers
 
             ViewBag.bedInfoEncrypt = BedInfo;
             ViewBag.fromLocationEncrypt = "RoomComfort";
-            ViewBag.DeptID = _departments.RoomComfort.ToString();
+            ViewBag.DeptID = GetRoomComfortDepartmentIds().FirstOrDefault() ?? "";
 
             TempData["Region"] = region;
 
@@ -125,11 +125,30 @@ namespace Dial50_MVC_Core.Controllers
             return Json(data);
         }
 
+        private string[] GetRoomComfortDepartmentIds()
+        {
+            return (_config["Departments:RoomComfort"] ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct()
+                .ToArray();
+        }
+
         [HttpGet]
         public async Task<IActionResult> GetTaskTypes()
         {
-            var data = await _TypeRepository.getDeptTaskTypes(_departments.RoomComfort.ToString());
-            return Json(data);
+            var all = new List<object>();
+
+            foreach (var departmentId in GetRoomComfortDepartmentIds())
+            {
+                var data = await _TypeRepository.getDeptTaskTypes(departmentId);
+
+                if (data == null) continue;
+
+                foreach (var item in data)
+                    all.Add(item);
+            }
+
+            return Json(all);
         }
 
         [HttpPost]

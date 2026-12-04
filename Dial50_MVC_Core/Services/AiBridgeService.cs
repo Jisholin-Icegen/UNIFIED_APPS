@@ -64,6 +64,7 @@ namespace Dial50_MVC_Core.Services
         public string Route { get; set; } = "";
         public string Title { get; set; } = "";
         public bool CallActive { get; set; }
+        public DateTime CallStartedUtc { get; set; }
         public string ScreenJson { get; set; } = "{}";
         public string ScreenSignature { get; set; } = "";
         public long ScreenVersion { get; set; }
@@ -178,6 +179,7 @@ namespace Dial50_MVC_Core.Services
             {
                 if (!string.IsNullOrWhiteSpace(bedId)) session.BedId = bedId;
                 if (!string.IsNullOrWhiteSpace(deviceId)) session.DeviceId = deviceId;
+                if (callActive && !session.CallActive) session.CallStartedUtc = DateTime.UtcNow;
                 session.CallActive = callActive;
                 session.LastSeenUtc = DateTime.UtcNow;
 
@@ -253,6 +255,7 @@ namespace Dial50_MVC_Core.Services
             lock (session.Gate)
             {
                 session.Subscribers.Remove(channel);
+                if (session.Subscribers.Count == 0) session.CallActive = false;
                 session.LastSeenUtc = DateTime.UtcNow;
             }
             channel.Writer.TryComplete();

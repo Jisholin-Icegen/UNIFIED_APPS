@@ -3,7 +3,7 @@
     ViewData["Title"] = ":: Logistics ::";
 }
 
-<link rel="stylesheet" href="~/css/Logistics.css">
+<link rel="stylesheet" href="~/css/Logistics.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/fontawesome/css/all.min.css" />
 
 <style>
@@ -125,21 +125,82 @@
     <partial name="_nav"></partial>
 
     <input type="hidden" id="hdnTaskTypeId">
+    <input type="hidden" id="hdnLogisticsType" value="generic">
     <div id="servicesContainer" class="content"></div>
 
     <partial name="_footer"></partial>
 </div>
 
 <div class="modal-overlay" id="modalOverlay">
-    <div class="modal">
+    <div class="modal modal--logistics">
         <div class="modal-header">
-            <img id="modalIcon" src="" />
+            <img id="modalIcon" src="" alt="" />
         </div>
         <div class="modal-body">
             <h2 id="modalTitle"></h2>
-            <p>How can we help with this?</p>
-            <div class="details-label">Additional Details</div>
-            <textarea placeholder="Enter additional details" id="modalRemarks"></textarea>
+            <p id="modalSubtitle">How can we help with this?</p>
+
+            <div class="logistics-form-fields" id="logisticsScheduleRow">
+                <div class="logistics-row-two">
+                    <div class="logistics-field">
+                        <label for="logisticsDateInput">REQUEST DATE <span>*</span></label>
+                        <input type="date" id="logisticsDateInput" />
+                    </div>
+                    <div class="logistics-field">
+                        <label for="logisticsTimeInput">REQUEST TIME <span>*</span></label>
+                        <input type="time" id="logisticsTimeInput" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="logistics-form-fields" id="vehicleServiceFields" style="display:none;">
+                <div class="logistics-field">
+                    <label for="vehicleNumberInput">LICENSE PLATE / VEHICLE MODEL <span>*</span></label>
+                    <input type="text" id="vehicleNumberInput" placeholder="e.g. ABC-1234 / White Honda Accord" autocomplete="off" />
+                </div>
+                <div class="logistics-field" id="pickupLocationField">
+                    <label for="pickupLocationInput" id="pickupLocationLabel">ENTRANCE / PICKUP LOCATION <span>*</span></label>
+                    <select id="pickupLocationInput">
+                        <option value="Main Entrance">Main Entrance</option>
+                        <option value="Discharge Lobby">Discharge Lobby</option>
+                        <option value="Emergency / Outpatient Entrance">Emergency / Outpatient Entrance</option>
+                        <option value="Valet Bay">Valet Bay</option>
+                    </select>
+                </div>
+                <div class="logistics-field">
+                    <label for="vehicleContactInput">CONTACT PHONE NUMBER <span>*</span></label>
+                    <input type="tel" id="vehicleContactInput" placeholder="e.g. (555) 234-5678" maxlength="15" autocomplete="off" />
+                </div>
+            </div>
+
+            <div class="logistics-form-fields" id="transportServiceFields" style="display:none;">
+                <div class="logistics-field">
+                    <label for="transportDestinationInput">DESTINATION <span>*</span></label>
+                    <input type="text" id="transportDestinationInput" list="transportDestinationsList" placeholder="e.g. Radiology, Lab, Pharmacy, Main Entrance" autocomplete="off" />
+                    <datalist id="transportDestinationsList">
+                        <option value="Radiology / Imaging"></option>
+                        <option value="Laboratory / Blood Draw"></option>
+                        <option value="Outpatient Clinic / Consultation"></option>
+                        <option value="Pharmacy"></option>
+                        <option value="Billing / Discharge Desk"></option>
+                        <option value="Main Entrance"></option>
+                    </datalist>
+                </div>
+                <div class="logistics-field">
+                    <label for="transportReasonInput">REASON FOR TRANSPORT <span>*</span></label>
+                    <input type="text" id="transportReasonInput" list="transportReasonsList" placeholder="e.g. X-ray / MRI scan, Discharge, Doctor visit" autocomplete="off" />
+                    <datalist id="transportReasonsList">
+                        <option value="Diagnostic / Imaging Scan"></option>
+                        <option value="Physician Consultation"></option>
+                        <option value="Discharge"></option>
+                        <option value="Procedure / Physical Therapy"></option>
+                        <option value="Mobility Assistance"></option>
+                    </datalist>
+                </div>
+            </div>
+
+            <div class="details-label" id="modalRemarksLabel">Additional Details / Special Instructions</div>
+            <textarea placeholder="e.g. Luggage assistance, companion waiting, or oxygen support" id="modalRemarks"></textarea>
             <button class="confirm-btn" id="modalSubmit">Confirm Request</button>
             <div class="cancel-btn" onclick="closeModal()">Cancel</div>
         </div>
@@ -191,12 +252,12 @@
 
 <div id="guestPassModal" class="guest-pass-modal">
     <div class="guest-pass-sheet">
-        <button type="button" class="guest-cancel-btn" onclick="closeGuestPassModal()">
-            <span class="cancel-arrow">‹</span>
-            <span>Back</span>
-        </button>
         <div class="guest-request-card">
             <div class="guest-request-header">
+                <button type="button" class="guest-cancel-btn" onclick="closeGuestPassModal()">
+                    <span class="cancel-arrow">‹</span>
+                    <span>Back</span>
+                </button>
                 <div class="guest-header-icon">
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <circle cx="12" cy="7" r="3.2" stroke="currentColor" stroke-width="1.8" />
@@ -218,7 +279,7 @@
                 </div>
                 <div class="guest-field">
                     <label for="guestName">GUEST NAME <span>*</span></label>
-                    <input type="text" id="guestName" placeholder="Enter guest name" autocomplete="off" />
+                    <input type="text" id="guestName" placeholder="e.g. Michael Miller" autocomplete="off" />
                 </div>
                 <div class="guest-member-row">
                     <label>ADD-ON MEMBERS?</label>
@@ -229,7 +290,7 @@
                 <div id="guestMembersContainer"></div>
                 <div class="guest-field phone-field">
                     <label for="guestPhone">PHONE NUMBER <span>*</span></label>
-                    <input type="tel" id="guestPhone" placeholder="Enter phone number" maxlength="15" autocomplete="off" />
+                    <input type="tel" id="guestPhone" placeholder="e.g. (555) 234-5678" maxlength="15" autocomplete="off" />
                     <div class="phone-help">We'll text the pass and entry instructions to this number.</div>
                 </div>
                 <button type="button" class="request-pass-btn" onclick="requestGuestPass()">
@@ -437,139 +498,5 @@
         .catch(function () { return []; });
 </script>
 
-<script src="~/js/layout_DailyCare.js" defer></script>
-<script src="~/js/Logistics.js" defer></script>
-
-<script>
-    (function () {
-        function stopEvent(e) {
-            if (!e) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-        }
-
-        function isGuestPassCard(el) {
-            if (!el) return false;
-            if (el.dataset && el.dataset.action === "guest-pass") return true;
-            var titleEl = el.querySelector ? el.querySelector(".service-title") : null;
-            if (!titleEl) return false;
-            var text = (titleEl.textContent || "").trim().toUpperCase();
-            return text === "PREPARE GUEST PASS";
-        }
-
-        function pad(n) { return n < 10 ? "0" + n : "" + n; }
-
-        function nowTimeLabel() {
-            var d = new Date(), h = d.getHours(), m = d.getMinutes(), ampm = h >= 12 ? "PM" : "AM";
-            h = h % 12; if (h === 0) h = 12;
-            return h + ":" + pad(m) + " " + ampm;
-        }
-
-        function validUntilLabel() {
-            var d = new Date();
-            d.setHours(d.getHours() + 4);
-            var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], h = d.getHours(), m = d.getMinutes(), ampm = h >= 12 ? "PM" : "AM";
-            h = h % 12; if (h === 0) h = 12;
-            return days[d.getDay()] + ", " + h + ":" + pad(m) + " " + ampm;
-        }
-
-        function randomPassCode() {
-            var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", code = "";
-            for (var i = 0; i < 4; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
-            return "GP-" + code;
-        }
-
-        window.openGuestPassModal = function () {
-            var modal = document.getElementById("guestPassModal");
-            if (!modal) return;
-            modal.classList.add("is-open");
-            document.body.style.overflow = "hidden";
-            setTimeout(function () {
-                var g = document.getElementById("guestName");
-                if (g) g.focus();
-            }, 150);
-        };
-
-        window.closeGuestPassModal = function () {
-            var modal = document.getElementById("guestPassModal");
-            if (!modal) return;
-            modal.classList.remove("is-open");
-            document.body.style.overflow = "";
-            var name = document.getElementById("guestName"), phone = document.getElementById("guestPhone"), container = document.getElementById("guestMembersContainer");
-            if (name) name.value = "";
-            if (phone) phone.value = "";
-            if (container) container.innerHTML = "";
-        };
-
-        window.addGuestMember = function () {
-            var container = document.getElementById("guestMembersContainer");
-            if (!container) return;
-            var index = container.children.length + 1, id = "guestMember_" + index;
-            var div = document.createElement("div");
-            div.className = "guest-member-input";
-            div.id = id;
-            div.innerHTML = '<input type="text" placeholder="Member name" autocomplete="off">' +
-                '<button type="button" class="remove-member-btn" onclick="removeGuestMember(\'' + id + '\')">×</button>';
-            container.appendChild(div);
-        };
-
-        window.removeGuestMember = function (id) {
-            var m = document.getElementById(id);
-            if (m) m.remove();
-        };
-
-        window.requestGuestPass = function () {
-            var name = document.getElementById("guestName"), phone = document.getElementById("guestPhone");
-            if (!name || name.value.trim() === "") { if (name) name.focus(); return; }
-            if (!phone || phone.value.trim() === "") { if (phone) phone.focus(); return; }
-
-            var guestName = name.value.trim(), guestPhone = phone.value.trim(), passCode = randomPassCode();
-            var visitingName = sessionStorage.getItem("PatientName") || "Sarah Jenkins";
-            var roomLabel = sessionStorage.getItem("RoomBed") || sessionStorage.getItem("RoomNumber") || sessionStorage.getItem("BedNumber") || "Room 402";
-
-            if (roomLabel && roomLabel.indexOf("Room") !== 0 && roomLabel.indexOf("Bed") !== 0 && roomLabel.indexOf("Ward") !== 0) {
-                roomLabel = "Room " + roomLabel;
-            }
-
-            document.getElementById("sentGuestName").textContent = guestName;
-            document.getElementById("sentPhone").textContent = guestPhone;
-            document.getElementById("sentBannerPhone").textContent = guestPhone;
-            document.getElementById("sentPassCode").textContent = passCode;
-            document.getElementById("sentVisitingName").textContent = visitingName;
-            document.getElementById("sentRoom").textContent = roomLabel;
-            document.getElementById("sentTimeIn").textContent = nowTimeLabel();
-            document.getElementById("sentValidUntil").textContent = validUntilLabel();
-
-            window.closeGuestPassModal();
-
-            var sentModal = document.getElementById("guestPassSentModal");
-            if (sentModal) {
-                sentModal.classList.add("is-open");
-                document.body.style.overflow = "hidden";
-            }
-        };
-
-        window.closeGuestPassSentModal = function () {
-            var sentModal = document.getElementById("guestPassSentModal");
-            if (!sentModal) return;
-            sentModal.classList.remove("is-open");
-            document.body.style.overflow = "";
-        };
-
-        document.addEventListener("click", function (e) {
-            var card = e.target.closest(".service-card");
-            if (!card) return;
-            if (!isGuestPassCard(card)) return;
-            stopEvent(e);
-            window.openGuestPassModal();
-        }, true);
-
-        document.addEventListener("keydown", function (e) {
-            if (e.key !== "Escape") return;
-            var modal = document.getElementById("guestPassModal"), sentModal = document.getElementById("guestPassSentModal");
-            if (modal && modal.classList.contains("is-open")) { window.closeGuestPassModal(); return; }
-            if (sentModal && sentModal.classList.contains("is-open")) window.closeGuestPassSentModal();
-        });
-    })();
-</script>
+<script src="~/js/layout_DailyCare.js" asp-append-version="true" defer></script>
+<script src="~/js/Logistics.js" asp-append-version="true" defer></script>

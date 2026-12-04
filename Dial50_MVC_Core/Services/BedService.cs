@@ -319,6 +319,39 @@ public class BedService : IBedService
         return await _repository.GetGuestPassByQrTokenHashAsync(hash);
     }
 
+    public async Task<List<LogisticsLocationDto>> GetLogisticsLocationsAsync(string bedNo = "")
+    {
+        return await _repository.GetLogisticsLocationsAsync(bedNo);
+    }
+
+    public async Task<LogisticsCreateResult> CreateLogisticsRequestAsync(LogisticsCreateRequest request)
+    {
+        if (request == null)
+        {
+            return new LogisticsCreateResult
+            {
+                Success = false,
+                Result = "INVALID_REQUEST",
+                Category = string.Empty
+            };
+        }
+
+        string proc = (request.Process ?? string.Empty).Trim().ToUpperInvariant();
+        if (proc != "REQUESTCAR" && proc != "REQUESTVALET" && proc != "REQUESTWHEELCHAIR")
+        {
+            return new LogisticsCreateResult
+            {
+                Success = false,
+                Result = "INVALID_PROCESS",
+                Category = string.Empty
+            };
+        }
+
+        request.Process = proc;
+        request.Quantity = request.Quantity > 0 ? request.Quantity : 1;
+
+        return await _repository.CreateLogisticsRequestAsync(request);
+    }
     public async Task<string> GetGuestPassVerificationStatusAsync(string qrToken)
     {
         var pass = await GetGuestPassByQrTokenAsync(qrToken);

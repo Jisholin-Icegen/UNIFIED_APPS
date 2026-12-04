@@ -4,9 +4,40 @@
     ViewData["Title"] = ":: Live Tracking ::";
 }
 <style>
-    #TracKContainer {
+    body.uai-in-frame {
+        display: flex !important;
+        flex-direction: column !important;
+        min-height: 100vh !important;
         overflow-y: auto !important;
-        height: 100vh !important;
+    }
+
+    .app-wrapper {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 1 0 auto !important;
+        width: 100% !important;
+        min-height: 100vh !important;
+        height: auto !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+    #TracKContainer,
+    #TracKContainer .info-wrapper,
+    #TracKContainer .info-card,
+    #TracKContainer #trackingCard {
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+    #TracKContainer {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 1 0 auto !important;
+        width: 100% !important;
+        min-height: 100vh !important;
+        height: auto !important;
+        overflow-y: auto !important;
     }
 
     #floating-buttons {
@@ -520,21 +551,72 @@
     </div>
 
     <script>
-        var bed = BedContext.get();
+        var bed = window.BedContext && typeof window.BedContext.get === "function" ? window.BedContext.get() : {};
         var urlParams = new URLSearchParams(window.location.search);
 
         var urlRequestId = urlParams.get('requestId') || urlParams.get('RequestID');
         var urlOrderIds  = urlParams.get('orderIds');
         var urlRoomNo    = urlParams.get('roomNo');
 
-        var requestIdSession = urlRequestId || sessionStorage.getItem('requestId') || '';
-        var orderIdsSession  = urlOrderIds  || sessionStorage.getItem('orderIds')  || '';
+        if (urlRequestId && !urlOrderIds) {
+            try { sessionStorage.removeItem('orderIds'); } catch (e) { }
+            urlOrderIds = '';
+        }
 
-        if (requestIdSession) sessionStorage.setItem('requestId', requestIdSession);
-        if (orderIdsSession)  sessionStorage.setItem('orderIds',  orderIdsSession);
+        var requestIdSession = urlRequestId || (function () { try { return sessionStorage.getItem('requestId') || ''; } catch (e) { return ''; } })();
+        var orderIdsSession  = urlOrderIds  || (function () { try { return sessionStorage.getItem('orderIds')  || ''; } catch (e) { return ''; } })();
+
+        if (requestIdSession) { try { sessionStorage.setItem('requestId', requestIdSession); } catch (e) { } }
+        if (orderIdsSession)  { try { sessionStorage.setItem('orderIds',  orderIdsSession);  } catch (e) { } }
 
         var rating = 0;
         var feedbackPromptShown = false;
+        var pendingTrackRender = null;
+
+        if (typeof window.updatePorterImages !== "function") {
+            window.updatePorterImages = function (trackData, status, statusId) {
+                var name = (trackData && (trackData.porterName || trackData.PorterName)) || "";
+                var show = !!(name && name !== "-");
+                var w1 = document.getElementById("porterImageWrapper");
+                var w2 = document.getElementById("trackingPorterWrapper");
+                if (w1) w1.style.display = show ? "" : "none";
+                if (w2) w2.style.display = show ? "" : "none";
+            };
+        }
+
+        if (typeof window.updateTrackingProgress !== "function") {
+            window.updateTrackingProgress = function (stepNum, porterName) {
+                var pEl = document.getElementById("porterName");
+                if (pEl && porterName) pEl.textContent = porterName;
+                var pct = Math.min(100, Math.max(0, (Number(stepNum) || 1) * 25));
+                var bar = document.getElementById("trackingProgress");
+                if (bar) bar.style.width = pct + "%";
+            };
+        }
+
+        if (typeof window.updateTrackingProgressForRequest !== "function") {
+            window.updateTrackingProgressForRequest = function (statusId, porterName) {
+                var map = { 1: 20, 2: 40, 3: 60, 4: 75, 6: 100, 7: 0, 8: 50 };
+                var pEl = document.getElementById("porterName");
+                if (pEl && porterName) pEl.textContent = porterName;
+                var bar = document.getElementById("trackingProgress");
+                if (bar) bar.style.width = (map[Number(statusId)] || 25) + "%";
+            };
+        }
+
+        function setText(id, value) {
+            var el = document.getElementById(id);
+            if (el) el.textContent = value;
+        }
+
+        function callHelper(fnName) {
+            var args = Array.prototype.slice.call(arguments, 1);
+            var fn = window[fnName];
+            if (typeof fn === "function") {
+                return fn.apply(window, args);
+            }
+            return undefined;
+        }
 
         function getBedInfo() {
             return bed.bedInfo || '';
@@ -549,27 +631,36 @@
         }
 
         function getRequestIdFromUrl() {
-            return urlParams.get('requestId') || urlParams.get('RequestID') || sessionStorage.getItem('requestId') || '';
+            return urlParams.get('requestId') || urlParams.get('RequestID') || (function () { try { return sessionStorage.getItem('requestId') || ''; } catch (e) { return ''; } })();
         }
 
         function getOrderIdsFromUrl() {
-            return urlParams.get('orderIds') || sessionStorage.getItem('orderIds') || '';
+            return urlParams.get('orderIds') || (function () { try { return sessionStorage.getItem('orderIds') || ''; } catch (e) { return ''; } })();
         }
 
-        document.addEventListener("DOMContentLoaded", function () {
-            var mealTypeRow = document.getElementById("mealType").closest('.info-row');
-            if (mealTypeRow) mealTypeRow.style.display = 'none';
-
+        function startTrackingFetch() {
             if (getOrderIdsFromUrl()) {
                 getTrackingInfoByOrderIds();
             } else if (getRoomNo() || getRequestIdFromUrl()) {
                 getTrackingInfo();
-            } else {
-                console.warn("No tracking identifier found");
             }
+        }
 
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", function () {
+                var mealEl = document.getElementById("mealType");
+                var mealTypeRow = mealEl ? mealEl.closest('.info-row') : null;
+                if (mealTypeRow) mealTypeRow.style.display = 'none';
+                startTrackingFetch();
+                setTimeout(updateTime, 200);
+            });
+        } else {
+            var mealEl = document.getElementById("mealType");
+            var mealTypeRow = mealEl ? mealEl.closest('.info-row') : null;
+            if (mealTypeRow) mealTypeRow.style.display = 'none';
+            startTrackingFetch();
             setTimeout(updateTime, 200);
-        });
+        }
 
         function showFeedbackPrompt(show) {
             var el = document.getElementById("feedbackPrompt");
@@ -607,39 +698,41 @@
                 return;
             }
 
-            $.ajax({
-                url: '/Tracking/SubmitRating',
-                type: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify({
-                    RequestId: parseInt(reqId, 10),
-                    Rating: isSatisfied ? 1 : 0
-                }),
-                success: function (res) {
-                    if (res && res.success) {
-                        showFeedbackPrompt(false);
+            if (window.jQuery && typeof window.jQuery.ajax === "function") {
+                window.jQuery.ajax({
+                    url: '/Tracking/SubmitRating',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({
+                        RequestId: parseInt(reqId, 10),
+                        Rating: isSatisfied ? 1 : 0
+                    }),
+                    success: function (res) {
+                        if (res && res.success) {
+                            showFeedbackPrompt(false);
 
-                        var overlay = document.getElementById('feedbackThanksOverlay');
-                        if (overlay) {
-                            overlay.classList.add('show');
-                            overlay.setAttribute('aria-hidden', 'false');
-                        }
-                    } else {
-                        if (typeof window.showToast === "function") {
-                            window.showToast((res && res.message) || "Failed to submit feedback");
+                            var overlay = document.getElementById('feedbackThanksOverlay');
+                            if (overlay) {
+                                overlay.classList.add('show');
+                                overlay.setAttribute('aria-hidden', 'false');
+                            }
                         } else {
-                            alert((res && res.message) || "Failed to submit feedback");
+                            if (typeof window.showToast === "function") {
+                                window.showToast((res && res.message) || "Failed to submit feedback");
+                            } else {
+                                alert((res && res.message) || "Failed to submit feedback");
+                            }
+                        }
+                    },
+                    error: function (xhr) {
+                        if (typeof window.showToast === "function") {
+                            window.showToast("Failed to submit feedback");
+                        } else {
+                            alert("Failed to submit feedback: " + xhr.status);
                         }
                     }
-                },
-                error: function (xhr) {
-                    if (typeof window.showToast === "function") {
-                        window.showToast("Failed to submit feedback");
-                    } else {
-                        alert("Failed to submit feedback: " + xhr.status);
-                    }
-                }
-            });
+                });
+            }
         }
 
         function closeThanksAndGoHome() {
@@ -649,32 +742,39 @@
                 overlay.setAttribute('aria-hidden', 'true');
             }
 
-            BedContext.go('Home');
+            if (window.BedContext && typeof window.BedContext.go === "function") {
+                window.BedContext.go('Home');
+            }
         }
 
         window.submitFeedback       = submitFeedback;
         window.closeThanksAndGoHome = closeThanksAndGoHome;
         window.showFeedbackPrompt   = showFeedbackPrompt;
 
-        $(".stars-trigger").click(function () {
-            $("#feedbackModal").css("display", "flex");
-        });
-
-        $("#closeFeedback").click(function () {
-            $("#feedbackModal").hide();
-        });
-
-        $(".star").click(function () {
-            rating = $(this).data("value");
-            $(".star").removeClass("active");
-            $(".star").each(function () {
-                if ($(this).data("value") <= rating)
-                    $(this).addClass("active");
+        function bindTrackingJqueryEvents() {
+            if (!window.jQuery) return;
+            var $jq = window.jQuery;
+            $jq(".stars-trigger").off("click.uai").on("click.uai", function () {
+                $jq("#feedbackModal").css("display", "flex");
             });
-        });
+
+            $jq("#closeFeedback").off("click.uai").on("click.uai", function () {
+                $jq("#feedbackModal").hide();
+            });
+
+            $jq(".star").off("click.uai").on("click.uai", function () {
+                rating = $jq(this).data("value");
+                $jq(".star").removeClass("active");
+                $jq(".star").each(function () {
+                    if ($jq(this).data("value") <= rating)
+                        $jq(this).addClass("active");
+                });
+            });
+        }
 
         function applyMapImage(floorName) {
             var mapImg = document.getElementById("mapImage");
+            if (!mapImg) return;
             var defaultMap = "images/map/4TH_FLOOR.jpg";
 
             if (floorName && floorName !== "" && floorName !== "null" && floorName !== "undefined") {
@@ -703,30 +803,35 @@
             var trackData = (data && Array.isArray(data) && data.length > 0) ? data[0] : null;
             if (!trackData) return;
 
-            document.getElementById("requestStaus").textContent = trackData.requestStatus || "-";
-            document.getElementById("roomNumber").textContent   = trackData.from || "-";
-            document.getElementById("requestId").textContent    = trackData.requestNo || "-";
+            setText("requestStaus", trackData.requestStatus || "-");
+            setText("roomNumber", trackData.from || "-");
+            setText("requestId", trackData.requestNo || "-");
 
             applyMapImage(trackData.floorName);
 
-            document.getElementById("porterImage").src = trackData.porterImage || "/images/porter.png";
-            document.getElementById("arrival").textContent = trackData.etA_Display || trackData.eta || "-";
-            document.getElementById("floor").textContent   = trackData.floorName || "-";
-            document.getElementById("zone").textContent    = trackData.location || trackData.from || "-";
-            document.getElementById("task").textContent    = trackData.categoryName || trackData.mealtype || "-";
-            document.getElementById("porter").textContent  = trackData.porterName || "-";
-            document.getElementById("patientName").textContent = trackData.orderby || trackData.customeR_NAME || "-";
-            document.getElementById("itemName").textContent = trackData.itemname || "-";
-            document.getElementById("quantity").textContent = trackData.quantity || "-";
+            var porterImg = document.getElementById("porterImage");
+            if (porterImg) porterImg.src = trackData.porterImage || "/images/porter.png";
+            setText("arrival", trackData.etA_Display || trackData.eta || "-");
+            setText("floor", trackData.floorName || "-");
+            setText("zone", trackData.location || trackData.from || "-");
+            setText("task", trackData.categoryName || trackData.mealtype || "-");
+            setText("porter", trackData.porterName || "-");
+            setText("patientName", trackData.orderby || trackData.customeR_NAME || "-");
+            setText("itemName", trackData.itemname || "-");
+            setText("quantity", trackData.quantity || "-");
 
             var statusForImg   = trackData.requestStatus   || "";
             var statusIdForImg = trackData.requestStatusId || "";
-            updatePorterImages(trackData, statusForImg, statusIdForImg);
+            callHelper("updatePorterImages", trackData, statusForImg, statusIdForImg);
 
-            document.getElementById("mealType").textContent = trackData.mealtype || "-";
-            document.getElementById("mealType").closest('.info-row').style.display = 'flex';
+            var mealEl = document.getElementById("mealType");
+            if (mealEl) {
+                mealEl.textContent = trackData.mealtype || "-";
+                var mealRow = mealEl.closest('.info-row');
+                if (mealRow) mealRow.style.display = 'flex';
+            }
 
-            document.getElementById("specialInstruction").textContent = trackData.specialinstruction || "-";
+            setText("specialInstruction", trackData.specialinstruction || "-");
 
             pushTrackDataToPin(trackData);
 
@@ -744,17 +849,17 @@
 
             var porterName = trackData.porterName || "-";
             if (statusId) {
-                updateTrackingProgress(parseInt(statusId), porterName);
+                callHelper("updateTrackingProgress", parseInt(statusId), porterName);
             } else if (status === "In-Transit" || status === "In Transit") {
-                updateTrackingProgress(7, porterName);
+                callHelper("updateTrackingProgress", 7, porterName);
             } else if (status === "Delivered") {
-                updateTrackingProgress(8, porterName);
+                callHelper("updateTrackingProgress", 8, porterName);
             } else if (status === "Ready for Pickup") {
-                updateTrackingProgress(6, porterName);
+                callHelper("updateTrackingProgress", 6, porterName);
             } else if (status === "Preparing") {
-                updateTrackingProgress(3, porterName);
+                callHelper("updateTrackingProgress", 3, porterName);
             } else if (status === "Placed") {
-                updateTrackingProgress(1, porterName);
+                callHelper("updateTrackingProgress", 1, porterName);
             }
         }
 
@@ -765,53 +870,50 @@
 
             var roomNo = getRoomNo() || "-";
 
-            document.getElementById("requestStaus").textContent =
-                trackData.requestStatus || trackData.RequestStatus || trackData.status || "-";
-            document.getElementById("roomNumber").textContent = roomNo;
-            document.getElementById("requestId").textContent =
-                trackData.requestNo || trackData.RequestNo || "-";
+            setText("requestStaus", trackData.requestStatus || trackData.RequestStatus || trackData.status || "-");
+            setText("roomNumber", roomNo);
+            setText("requestId", trackData.requestNo || trackData.RequestNo || getRequestIdFromUrl() || "-");
 
             applyMapImage(trackData.floorName || trackData.FloorName);
 
-            document.getElementById("arrival").textContent =
+            setText("arrival",
                 trackData.etA_Display || trackData.ETA_Display
                 || trackData.eta || trackData.Eta
-                || trackData.estimateD_TIME || trackData.ESTIMATED_TIME || "-";
+                || trackData.estimateD_TIME || trackData.ESTIMATED_TIME || "-");
 
-            document.getElementById("floor").textContent =
-                trackData.floorName || trackData.FloorName || "-";
+            setText("floor", trackData.floorName || trackData.FloorName || "-");
 
-            document.getElementById("zone").textContent =
+            setText("zone",
                 trackData.location || trackData.Location
-                || trackData.from || trackData.FROM || "-";
+                || trackData.from || trackData.FROM || "-");
 
-            document.getElementById("task").textContent =
+            setText("task",
                 trackData.categoryName || trackData.CategoryName
-                || trackData.ordertype || trackData.ORDERTYPE || "-";
+                || trackData.ordertype || trackData.ORDERTYPE || "-");
 
             var porterName = trackData.porterName || trackData.PorterName || "-";
-            document.getElementById("porter").textContent = porterName;
+            setText("porter", porterName);
 
-            document.getElementById("patientName").textContent =
+            setText("patientName",
                 trackData.orderby || trackData.ORDERBY
-                || trackData.customeR_NAME || trackData.CUSTOMER_NAME || "-";
+                || trackData.customeR_NAME || trackData.CUSTOMER_NAME || "-");
 
-            document.getElementById("itemName").textContent =
-                trackData.itemname || trackData.ITEMNAME || "-";
+            setText("itemName", trackData.itemname || trackData.ITEMNAME || "-");
+            setText("quantity", trackData.quantity || trackData.QUANTITY || "-");
 
-            document.getElementById("quantity").textContent =
-                trackData.quantity || trackData.QUANTITY || "-";
+            var mealEl = document.getElementById("mealType");
+            if (mealEl) {
+                mealEl.textContent = "";
+                var mealRow = mealEl.closest('.info-row');
+                if (mealRow) mealRow.style.display = 'none';
+            }
 
-            document.getElementById("mealType").textContent = "";
-            document.getElementById("mealType").closest('.info-row').style.display = 'none';
-
-            document.getElementById("specialInstruction").textContent =
-                trackData.specialinstruction || trackData.SPECIALINSTRUCTION || "-";
+            setText("specialInstruction", trackData.specialinstruction || trackData.SPECIALINSTRUCTION || "-");
 
             var status   = trackData.requestStatus || trackData.RequestStatus || trackData.status || "";
             var statusId = trackData.requestStatusId || trackData.RequestStatusId || "";
 
-            updatePorterImages(trackData, status, statusId);
+            callHelper("updatePorterImages", trackData, status, statusId);
             pushTrackDataToPin(trackData);
 
             var isCompleted = statusId === "6"
@@ -826,37 +928,41 @@
             }
 
             if (statusId) {
-                updateTrackingProgressForRequest(parseInt(statusId), porterName);
+                callHelper("updateTrackingProgressForRequest", parseInt(statusId), porterName);
             } else {
                 var upper = status.toUpperCase();
-                if (upper === "COMPLETED")        updateTrackingProgressForRequest(6, porterName);
-                else if (upper === "IN PROGRESS") updateTrackingProgressForRequest(4, porterName);
-                else if (upper === "ASSIGNED")    updateTrackingProgressForRequest(3, porterName);
-                else if (upper === "ACCEPTED")    updateTrackingProgressForRequest(2, porterName);
-                else if (upper === "PENDING")     updateTrackingProgressForRequest(1, porterName);
-                else if (upper === "CANCELLED")   updateTrackingProgressForRequest(7, porterName);
-                else if (upper === "ONHOLD")      updateTrackingProgressForRequest(8, porterName);
+                if (upper === "COMPLETED")        callHelper("updateTrackingProgressForRequest", 6, porterName);
+                else if (upper === "IN PROGRESS") callHelper("updateTrackingProgressForRequest", 4, porterName);
+                else if (upper === "ASSIGNED")    callHelper("updateTrackingProgressForRequest", 3, porterName);
+                else if (upper === "ACCEPTED")    callHelper("updateTrackingProgressForRequest", 2, porterName);
+                else if (upper === "PENDING")     callHelper("updateTrackingProgressForRequest", 1, porterName);
+                else if (upper === "CANCELLED")   callHelper("updateTrackingProgressForRequest", 7, porterName);
+                else if (upper === "ONHOLD")      callHelper("updateTrackingProgressForRequest", 8, porterName);
             }
         }
 
         function goBackHome() {
-            BedContext.go('Home');
+            if (window.BedContext && typeof window.BedContext.go === "function") {
+                window.BedContext.go('Home');
+            }
         }
 
         function setStarRating(ratingValue, ClassName) {
-            $(ClassName).removeClass("active");
-            $(ClassName).each(function () {
-                if ($(this).data("value") <= ratingValue) {
-                    $(this).addClass("active");
+            if (!window.jQuery) return;
+            var $jq = window.jQuery;
+            $jq(ClassName).removeClass("active");
+            $jq(ClassName).each(function () {
+                if ($jq(this).data("value") <= ratingValue) {
+                    $jq(this).addClass("active");
                 }
             });
         }
 
         function getTrackingInfoByOrderIds() {
             var orderIds = getOrderIdsFromUrl();
-            if (!orderIds) return;
+            if (!orderIds || !window.jQuery || typeof window.jQuery.ajax !== "function") return;
 
-            $.ajax({
+            window.jQuery.ajax({
                 url: "/api/Task/GetTrackInfoByOrderIds",
                 type: "POST",
                 contentType: "application/json",
@@ -864,6 +970,7 @@
                 success: function (response) {
                     if (response && response.length > 0) {
                         window.trackData = response[0];
+                        pendingTrackRender = { type: "order", payload: response };
                         loadDataForOrderIds(response);
                         if (typeof window.startMovement === "function") {
                             window.startMovement();
@@ -886,8 +993,9 @@
                 console.error("Neither RoomNo nor RequestId available.");
                 return;
             }
+            if (!window.jQuery || typeof window.jQuery.ajax !== "function") return;
 
-            $.ajax({
+            window.jQuery.ajax({
                 url: "/api/Task/GetTrackInfo",
                 type: "POST",
                 contentType: "application/json",
@@ -898,6 +1006,7 @@
                 success: function (response) {
                     if (response) {
                         window.trackData = response;
+                        pendingTrackRender = { type: "request", payload: response };
                         loadData(response);
                         if (typeof window.startMovement === "function") {
                             window.startMovement();
@@ -928,7 +1037,16 @@
             setInterval(refresh, 60000);
         }
 
+        window.addEventListener("load", function () {
+            bindTrackingJqueryEvents();
+            if (pendingTrackRender) {
+                if (pendingTrackRender.type === "order") loadDataForOrderIds(pendingTrackRender.payload);
+                else loadData(pendingTrackRender.payload);
+            }
+        });
+
         setInterval(function () {
+            if (document.hidden) return;
             if (getOrderIdsFromUrl()) {
                 getTrackingInfoByOrderIds();
             } else if (getRoomNo() || getRequestIdFromUrl()) {

@@ -37,6 +37,11 @@
         "Name": "after_seq",
         "Type": "System.Nullable\u00601[[System.Int64, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
         "IsRequired": false
+      },
+      {
+        "Name": "session_id",
+        "Type": "System.String",
+        "IsRequired": false
       }
     ],
     "ReturnTypes": []
@@ -83,6 +88,11 @@
         "Name": "include_items",
         "Type": "System.Boolean",
         "IsRequired": false
+      },
+      {
+        "Name": "session_id",
+        "Type": "System.String",
+        "IsRequired": false
       }
     ],
     "ReturnTypes": []
@@ -102,6 +112,11 @@
       },
       {
         "Name": "api_key",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "session_id",
         "Type": "System.String",
         "IsRequired": false
       }

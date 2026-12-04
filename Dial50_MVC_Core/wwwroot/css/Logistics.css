@@ -454,13 +454,20 @@ h1 {
 
 .modal-header {
     background: linear-gradient(180deg, #8E2DE2 0%, #6A11CB 100%);
-    padding: 16px 14px;
+    padding: 18px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
 }
 
     .modal-header img {
         width: 38px;
+        height: 38px;
+        object-fit: contain;
         filter: brightness(0) invert(1);
+        display: block;
+        margin: 0 auto;
     }
 
 .modal-body {
@@ -621,7 +628,7 @@ img {
 .guest-pass-modal {
     position: fixed;
     inset: 0;
-    z-index: 99999;
+    z-index: 999999;
     display: none;
     width: 100%;
     height: 100%;
@@ -631,9 +638,9 @@ img {
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
-    padding: 90px 16px 40px;
+    padding: calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
     box-sizing: border-box;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
 }
 
@@ -647,7 +654,7 @@ img {
     max-width: 420px;
     padding: 0;
     box-sizing: border-box;
-    margin: 0 auto;
+    margin: auto;
 }
 
 .guest-pass-sheet--wide {
@@ -656,34 +663,39 @@ img {
 
 .guest-cancel-btn {
     position: absolute;
-    top: -32px;
-    left: 0;
-    border: none;
-    background: transparent;
-    padding: 0;
-    display: flex;
+    top: 12px;
+    left: 14px;
+    height: 34px;
+    padding: 0 10px 0 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(15, 23, 42, 0.18);
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     color: #ffffff;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    z-index: 2;
+    z-index: 5;
 }
 
 .guest-cancel-btn--dark {
+    position: static;
+    margin-bottom: 12px;
     color: #0f172a;
-    top: -38px;
+    background: #ffffff;
+    border-color: #dbe3ed;
 }
 
 .guest-cancel-btn:hover {
-    opacity: 0.85;
+    opacity: 0.9;
 }
 
 .cancel-arrow {
-    font-size: 22px;
-    line-height: 12px;
-    font-weight: 300;
+    font-size: 20px;
+    line-height: 1;
+    font-weight: 400;
     margin-top: -2px;
 }
 
@@ -697,7 +709,8 @@ img {
 }
 
 .guest-request-header {
-    height: 100px;
+    position: relative;
+    height: 104px;
     width: 100%;
     background: linear-gradient(135deg, #10c9b5 0%, #00b58e 100%);
     display: flex;
@@ -1678,7 +1691,8 @@ img {
 
 @media (max-width: 720px) {
     .guest-pass-modal {
-        padding: 80px 14px 32px;
+        align-items: flex-start;
+        padding: calc(20px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
     }
 
     .vp-body {
@@ -1722,7 +1736,7 @@ img {
     }
 
     .guest-pass-modal {
-        padding: 72px 12px 28px;
+        padding: calc(16px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
     }
 
     .guest-request-card {
@@ -1730,7 +1744,14 @@ img {
     }
 
     .guest-request-header {
-        height: 88px;
+        height: 96px;
+    }
+
+    .guest-cancel-btn {
+        top: 10px;
+        left: 12px;
+        height: 32px;
+        font-size: 12.5px;
     }
 
     .guest-request-body {
@@ -1796,7 +1817,6 @@ img {
 @media (max-width: 360px) {
     .guest-cancel-btn {
         font-size: 12px;
-        top: -28px;
     }
 
     .vp-title {
@@ -1818,5 +1838,87 @@ img {
 
     .vp-passcode {
         font-size: 18px;
+    }
+}
+
+.modal.modal--logistics {
+    width: 100%;
+    max-width: 400px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+}
+
+    .modal.modal--logistics .modal-body {
+        padding: 18px 18px 20px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        text-align: left;
+    }
+
+        .modal.modal--logistics .modal-body h2,
+        .modal.modal--logistics .modal-body > p,
+        .modal.modal--logistics .cancel-btn {
+            text-align: center;
+        }
+
+.logistics-form-fields {
+    width: 100%;
+    margin-bottom: 4px;
+}
+
+.logistics-row-two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.logistics-field {
+    width: 100%;
+    margin-bottom: 12px;
+    text-align: left;
+}
+
+    .logistics-field label {
+        display: block;
+        margin: 0 0 6px 2px;
+        color: #18375c;
+        font-size: 11px;
+        line-height: 1.1;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+    }
+
+        .logistics-field label span {
+            color: #ff3b30;
+        }
+
+    .logistics-field input,
+    .logistics-field select {
+        width: 100%;
+        height: 42px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid #dbe3ed;
+        background: #f8fafc;
+        color: #263c57;
+        font-family: inherit;
+        font-size: 13px;
+        outline: none;
+        box-sizing: border-box;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+        .logistics-field input:focus,
+        .logistics-field select:focus {
+            border-color: #8E2DE2;
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(142, 45, 226, 0.10);
+        }
+
+@media (max-width: 380px) {
+    .logistics-row-two {
+        grid-template-columns: 1fr;
+        gap: 0;
     }
 }

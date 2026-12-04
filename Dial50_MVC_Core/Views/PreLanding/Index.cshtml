@@ -1,5 +1,8 @@
 ﻿@model List<BedInfo>
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
+    Layout = null;
+
     var firstBed = Model?.FirstOrDefault();
 
     var region = ViewBag.Region as string;
@@ -10,7 +13,9 @@
     var hospitalLogo = (ViewBag.HospitalLogo ?? "images/ihh-logo.png").ToString();
     var tenantId = (ViewBag.TenantId ?? "").ToString();
 
-    ViewData["Title"] = isInvalid
+    var showError = isInvalid || firstBed == null || string.IsNullOrEmpty(firstBed.PatientName);
+
+    ViewData["Title"] = showError
         ? "Invalid QR Code - " + hospitalName
         : "Welcome - " + hospitalName;
 }
@@ -21,549 +26,58 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-    <title>@ViewData["Title"]</title>
+    <title>&#8203;</title>
 
-    <link rel="stylesheet" href="~/css/PreLanding.css">
+    <link rel="stylesheet" href="~/css/PreLanding.css" asp-append-version="true">
 
-    <style>
-        html {
-            width: 100% !important;
-            min-width: 0 !important;
-            max-width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            overflow-x: hidden !important;
-            box-sizing: border-box !important;
-            background-color: #f1f3f7 !important;
-        }
-
-        body {
-            width: 100% !important;
-            min-width: 0 !important;
-            max-width: 100% !important;
-            min-height: 100vh !important;
-            min-height: 100dvh !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            overflow-x: hidden !important;
-            overflow-y: auto !important;
-            background-color: #f1f3f7 !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: center !important;
-            align-items: center !important;
-            box-sizing: border-box !important;
-        }
-
-        *,
-        *::before,
-        *::after {
-            box-sizing: border-box !important;
-        }
-
-        img {
-            max-width: 100% !important;
-        }
-
-        .app-wrapper {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-width: 0 !important;
-            min-height: 100vh !important;
-            min-height: 100dvh !important;
-            margin: 0 !important;
-            padding: 20px !important;
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: center !important;
-            justify-content: center !important;
-            box-sizing: border-box !important;
-        }
-
-        .welcome-container {
-            width: 100% !important;
-            max-width: 480px !important;
-            min-width: 0 !important;
-            margin: 0 auto !important;
-            padding: 40px 20px !important;
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: center !important;
-            background: #ffffff !important;
-            border-radius: 24px !important;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05) !important;
-            overflow: hidden !important;
-            word-wrap: break-word !important;
-            overflow-wrap: break-word !important;
-            box-sizing: border-box !important;
-        }
-
-        .welcome-card {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-width: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: transparent !important;
-            box-shadow: none !important;
-            box-sizing: border-box !important;
-        }
-
-        .logo {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-width: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            display: flex !important;
-            justify-content: center !important;
-            align-items: center !important;
-            overflow: hidden !important;
-            box-sizing: border-box !important;
-        }
-
-            .logo img {
-                display: block !important;
-                width: auto !important;
-                max-width: 100% !important;
-                height: auto !important;
-                max-height: 80px !important;
-                margin: 0 auto 24px auto !important;
-                object-fit: contain !important;
-            }
-
-        .welcome-message,
-        .welcome-submessage,
-        .patient-info,
-        .patient-details,
-        .patient-name,
-        .bed-number {
-            max-width: 100% !important;
-            min-width: 0 !important;
-            box-sizing: border-box !important;
-            overflow-wrap: anywhere !important;
-            word-break: break-word !important;
-        }
-
-        .patient-info {
-            width: 100% !important;
-        }
-
-        .patient-details {
-            width: 100% !important;
-            text-align: center !important;
-        }
-
-        .patient-name {
-            max-width: 100% !important;
-        }
-
-        .bed-number {
-            max-width: 100% !important;
-        }
-
-        #preLandingConfig {
-            display: none !important;
-        }
-
-        #pageLoader,
-        .page-loader,
-        .loader-overlay {
-            max-width: 100vw !important;
-        }
-
-        body > div[style*="position:fixed"] {
-            max-width: calc(100vw - 20px) !important;
-        }
-
-            body > div[style*="position:fixed"] > * {
-                max-width: 100% !important;
-            }
-
-        .error-container {
-            width: 100% !important;
-            max-width: 480px !important;
-            min-width: 0 !important;
-            margin: 0 auto !important;
-            padding: 40px 20px !important;
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: center !important;
-            box-sizing: border-box !important;
-            overflow: hidden !important;
-        }
-
-            .error-container .logo {
-                width: 100% !important;
-            }
-
-            .error-container .card {
-                width: 100% !important;
-                max-width: 100% !important;
-                min-width: 0 !important;
-                box-sizing: border-box !important;
-                overflow-wrap: anywhere !important;
-                word-break: break-word !important;
-            }
-
-            .error-container h2,
-            .error-container p {
-                max-width: 100% !important;
-                overflow-wrap: anywhere !important;
-                word-break: break-word !important;
-            }
-
-
-        /* MOBILE */
-
-        @@media (max-width: 767px) {
-
-            html,
-            body {
-                width: 100% !important;
-                min-width: 0 !important;
-                max-width: 100% !important;
-            }
-
-            body {
-                min-height: 100dvh !important;
-                justify-content: flex-start !important;
-            }
-
-            .app-wrapper {
-                width: 100% !important;
-                min-width: 0 !important;
-                min-height: 100dvh !important;
-                padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
-                justify-content: center !important;
-            }
-
-            .welcome-container {
-                width: 100% !important;
-                max-width: 480px !important;
-                min-width: 0 !important;
-                padding: 32px 18px !important;
-                border-radius: 24px !important;
-            }
-
-            .welcome-card {
-                width: 100% !important;
-                max-width: 100% !important;
-                min-width: 0 !important;
-            }
-
-            .logo {
-                width: 100% !important;
-                max-width: 100% !important;
-            }
-
-                .logo img {
-                    max-width: 90% !important;
-                    max-height: 80px !important;
-                    margin-bottom: 20px !important;
-                }
-
-            .error-container {
-                width: 100% !important;
-                max-width: 480px !important;
-                padding: 32px 18px !important;
-            }
-
-                .error-container .card {
-                    width: 100% !important;
-                }
-
-            body > div[style*="position:fixed"] {
-                top: max(8px, env(safe-area-inset-top)) !important;
-                inset-inline-end: max(8px, env(safe-area-inset-right)) !important;
-                max-width: calc(100vw - 16px) !important;
-            }
-        }
-
-
-        /* SMALL MOBILE */
-
-        @@media (max-width: 480px) {
-
-            .app-wrapper {
-                padding: 12px !important;
-            }
-
-            .welcome-container {
-                width: 100% !important;
-                max-width: 100% !important;
-                padding: 28px 16px !important;
-                border-radius: 22px !important;
-            }
-
-            .welcome-card {
-                width: 100% !important;
-            }
-
-            .logo img {
-                max-width: 85% !important;
-                max-height: 70px !important;
-                margin-bottom: 18px !important;
-            }
-
-            .error-container {
-                width: 100% !important;
-                max-width: 100% !important;
-                padding: 28px 16px !important;
-            }
-
-                .error-container .logo img {
-                    max-width: 85% !important;
-                    max-height: 70px !important;
-                }
-        }
-
-
-        /* VERY SMALL MOBILE */
-
-        @@media (max-width: 360px) {
-
-            .app-wrapper {
-                padding: 10px !important;
-            }
-
-            .welcome-container {
-                width: 100% !important;
-                max-width: 100% !important;
-                padding: 24px 14px !important;
-                border-radius: 20px !important;
-            }
-
-            .logo img {
-                max-width: 82% !important;
-                max-height: 65px !important;
-                margin-bottom: 16px !important;
-            }
-
-            .error-container {
-                padding: 24px 14px !important;
-            }
-
-                .error-container .logo img {
-                    max-width: 82% !important;
-                    max-height: 65px !important;
-                }
-        }
-
-
-        /* TABLET */
-
-        @@media (min-width: 768px) and (max-width: 1024px) {
-
-            html,
-            body {
-                width: 100% !important;
-                min-width: 0 !important;
-                max-width: 100% !important;
-            }
-
-            .app-wrapper {
-                width: 100% !important;
-                min-width: 0 !important;
-                padding: 24px !important;
-            }
-
-            .welcome-container {
-                width: 100% !important;
-                max-width: 480px !important;
-                min-width: 0 !important;
-                padding: 40px 20px !important;
-            }
-
-            .welcome-card {
-                width: 100% !important;
-                max-width: 100% !important;
-            }
-
-            .logo img {
-                max-width: 100% !important;
-                max-height: 80px !important;
-            }
-
-            .error-container {
-                width: 100% !important;
-                max-width: 480px !important;
-            }
-        }
-
-
-        /* TABLET LANDSCAPE */
-
-        @@media (min-width: 768px) and (max-width: 1024px) and (orientation: landscape) {
-
-            .app-wrapper {
-                padding: 20px !important;
-            }
-
-            .welcome-container {
-                max-width: 480px !important;
-                padding: 32px 20px !important;
-            }
-        }
-
-
-        /* MOBILE LANDSCAPE */
-
-        @@media (orientation: landscape) and (max-height: 600px) {
-
-            html,
-            body {
-                min-height: 100dvh !important;
-            }
-
-            body {
-                justify-content: flex-start !important;
-                overflow-y: auto !important;
-            }
-
-            .app-wrapper {
-                min-height: 100dvh !important;
-                padding-top: 16px !important;
-                padding-bottom: 16px !important;
-                justify-content: flex-start !important;
-            }
-
-            .welcome-container {
-                padding-top: 24px !important;
-                padding-bottom: 24px !important;
-            }
-
-            .error-container {
-                padding-top: 24px !important;
-                padding-bottom: 24px !important;
-            }
-
-            .logo img {
-                max-height: 60px !important;
-                margin-bottom: 16px !important;
-            }
-        }
-
-
-        /* EXTREMELY SHORT SCREENS */
-
-        @@media (max-height: 450px) {
-
-            body {
-                justify-content: flex-start !important;
-                overflow-y: auto !important;
-            }
-
-            .app-wrapper {
-                min-height: 100dvh !important;
-                padding-top: 10px !important;
-                padding-bottom: 10px !important;
-            }
-
-            .welcome-container {
-                padding-top: 20px !important;
-                padding-bottom: 20px !important;
-            }
-
-            .error-container {
-                padding-top: 20px !important;
-                padding-bottom: 20px !important;
-            }
-
-            .logo img {
-                max-height: 55px !important;
-                margin-bottom: 12px !important;
-            }
-        }
-    </style>
-
-    <script src="~/js/language-switcher.js" asp-append-version="true"></script>
 </head>
 
-<body>
+<body id="preLanding" class="prelanding">
 
-    <div style="position:fixed;top:10px;inset-inline-end:10px;z-index:2000">
-        <partial name="_LanguageSwitcher" />
-    </div>
+    <div class="app-wrapper pl-page">
 
-    <div class="app-wrapper">
-
-        <partial name="_PageLoader" />
-
-        @if (isInvalid || firstBed == null || string.IsNullOrEmpty(firstBed.PatientName))
+        @if (showError)
         {
-            <div class="error-container" id="divError" align="center">
+            <main class="pl-card" id="divError">
 
-                <div class="logo">
-                    <img src="@Url.Content("~/" + hospitalLogo)"
-                         alt="@hospitalName" />
-                </div>
+                <img class="pl-hospital-logo" src="@Url.Content("~/" + hospitalLogo)" alt="@hospitalName" />
 
-                <div class="card">
+                <div class="pl-alert" aria-hidden="true">!</div>
 
-                    <div class="icon-circle">
-                        <span>!</span>
-                    </div>
+                <h1 class="pl-title">Invalid QR Code</h1>
 
-                    <h2>Invalid QR Code</h2>
+                <p class="pl-text">
+                    The QR code is invalid or the associated patient details are
+                    unavailable. Please verify the code or contact hospital support
+                    for further assistance.
+                </p>
 
-                    <p>
-                        The QR code is invalid or the associated patient details
-                        are unavailable. Please verify the code or contact hospital
-                        support for further assistance.
-                    </p>
+                <img class="pl-brand" src="~/images/splash_landscape.png" width="180" alt="Dial50.ai" />
 
-                </div>
-
-            </div>
+            </main>
         }
         else
         {
-            <div class="welcome-container"
-                 id="divWelocme"
-                 align="center">
+            <partial name="_PageLoader" />
 
-                <div class="logo">
-                    <img src="@Url.Content("~/" + hospitalLogo)"
-                         alt="@hospitalName" />
-                </div>
+            <main class="pl-card" id="divWelocme">
 
-                <div class="welcome-card">
+                <img class="pl-hospital-logo" src="@Url.Content("~/" + hospitalLogo)" alt="@hospitalName" />
 
-                    <div class="welcome-message">
-                        Welcome to your stay
-                    </div>
+                <p class="pl-greeting">Welcome,</p>
+                <h1 class="pl-name">@firstBed.PatientName</h1>
+                <p class="pl-bed">Bed No: <strong>@firstBed.BedNumber</strong></p>
 
-                    <div class="welcome-submessage">
-                        We’re here to make your stay comfortable and convenient.
-                        You can easily access
-                        <strong>
-                            Talk to AI, Daily Care, Room Comfort, Food &amp; Beverage,
-                        </strong>
-                        and <strong>Logistics</strong> — all from one place.
-                    </div>
+                <p class="pl-text">Thank you for entrusting your care to @hospitalName. Wishing you a smooth recovery—our team is here whenever you need us.</p>
 
-                    <div class="patient-info">
+                <p class="pl-status" role="status">
+                    <span class="pl-spinner" aria-hidden="true"></span>
+                    Please wait a moment&hellip;
+                </p>
 
-                        <div class="loading-ring"></div>
+                <img class="pl-brand" src="~/images/splash_landscape.png" width="180" alt="Dial50.ai" />
 
-                        <div class="patient-details">
-
-                            <div class="patient-name">
-                                @firstBed.PatientName
-                            </div>
-
-                            <div class="bed-number">
-                                Bed No: <span>@firstBed.BedNumber</span>
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
+            </main>
         }
 
     </div>
@@ -572,7 +86,7 @@
     <div id="preLandingConfig"
          hidden
          data-home-url="@Url.Action("Index", "Home")"
-         data-is-invalid="@(isInvalid ? "true" : "false")"
+         data-is-invalid="@(showError ? "true" : "false")"
          data-bed-info="@bedInfoEncrypt"
          data-region="@(region ?? "")"
          data-tenant-id="@tenantId">
@@ -605,14 +119,22 @@
 
             document.addEventListener("DOMContentLoaded", function () {
 
-                var REDIRECT_DELAY_MS = 1500;
-                var CLOSE_DELAY_MS = 20000;
+                var REDIRECT_DELAY_MS = 4000;
+                var BLANK_DELAY_MS = 15000;
 
                 if (IS_INVALID || !BED_INFO) {
 
+                    try {
+                        sessionStorage.clear();
+                    }
+                    catch (e) {
+                    }
+
                     setTimeout(function () {
+                        document.body.replaceChildren();
+                        document.body.className = "prelanding-blank";
                         window.close();
-                    }, CLOSE_DELAY_MS);
+                    }, BLANK_DELAY_MS);
 
                     return;
                 }

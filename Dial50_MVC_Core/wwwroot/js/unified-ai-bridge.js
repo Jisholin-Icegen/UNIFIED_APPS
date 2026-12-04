@@ -35,7 +35,7 @@
         }
     }
 
-    var sessionId = stored(window.localStorage, SESSION_KEY);
+    var sessionId = stored(window.sessionStorage, SESSION_KEY);
     var deviceId = stored(window.localStorage, DEVICE_KEY);
     var base = API + encodeURIComponent(sessionId);
 
@@ -251,7 +251,20 @@
     }
 
     function handleIncoming(msg) {
-        if (!msg || typeof msg.type !== "string") return;
+        if (!msg || typeof msg !== "object") return;
+
+        var intentPayload = Array.isArray(msg.intents) ? msg
+            : (msg.data && Array.isArray(msg.data.intents) ? msg.data : null);
+        if (intentPayload && typeof host.handleIntents === "function") {
+            if (alreadyHandled(intentPayload.request_id)) return;
+            lastActionAt = Date.now();
+            routeAtAction = currentRoute();
+            try { host.handleIntents(intentPayload); }
+            catch (error) { console.error("[UnifiedAIBridge] intents failed:", error); }
+            return;
+        }
+
+        if (typeof msg.type !== "string") return;
 
         if (msg.type === "action") {
             var action = msg.data;
@@ -298,7 +311,7 @@
         clearReconnectTimer();
 
         var targetUrl = wsUrl();
-        console.log("[UnifiedAIBridge] Connecting WebSocket:", targetUrl);
+        //console.log("[UnifiedAIBridge] Connecting WebSocket:", targetUrl);
 
         var socket;
         try {
@@ -321,7 +334,7 @@
         socket.onopen = function () {
             if (ws !== socket) return;
             clearConnectTimer();
-            console.log("[UnifiedAIBridge] WebSocket connected (session_id=" + sessionId + ", bed_id=" + bedId() + ")");
+            /*            console.log("[UnifiedAIBridge] WebSocket connected (session_id=" + sessionId + ", bed_id=" + bedId() + ")");*/
             connected = true;
             reconnectCount = 0;
 

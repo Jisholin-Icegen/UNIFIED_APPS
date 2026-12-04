@@ -1498,6 +1498,104 @@ public class BedRepository : IBedRepository
         };
     }
 
+    public async Task<List<LogisticsLocationDto>> GetLogisticsLocationsAsync(string bedNo = "")
+    {
+        var locations = new List<LogisticsLocationDto>();
+        try
+        {
+            using SqlConnection con = new SqlConnection(GetCs());
+            using SqlCommand cmd = new SqlCommand("[dbo].[SP_LOGISTICS_CREATE]", con);
+            cmd.CommandType = CommandType.StoredProcedure;
+
+            cmd.Parameters.Add("@Process", SqlDbType.VarChar, 30).Value = "LOCATION";
+            cmd.Parameters.Add("@BedNo", SqlDbType.VarChar, 100).Value = bedNo ?? string.Empty;
+
+            await con.OpenAsync();
+            using SqlDataReader reader = await cmd.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                locations.Add(new LogisticsLocationDto
+                {
+                    LocationId = reader["LocationId"] == DBNull.Value ? string.Empty : reader["LocationId"].ToString() ?? string.Empty,
+                    LocationName = reader["LocationName"] == DBNull.Value ? string.Empty : reader["LocationName"].ToString() ?? string.Empty,
+                    FloorId = reader["FloorId"] == DBNull.Value ? string.Empty : reader["FloorId"].ToString() ?? string.Empty,
+                    ZoneId = reader["ZoneId"] == DBNull.Value ? string.Empty : reader["ZoneId"].ToString() ?? string.Empty
+                });
+            }
+
+            _logger.LogInformation("Successfully fetched {Count} logistics locations.", locations.Count);
+        }
+        catch (SqlException sqlEx)
+        {
+            _logger.LogError(sqlEx, "SQL Error in GetLogisticsLocationsAsync. BedNo={BedNo}", bedNo);
+            await _logService.LogAsync($"SQL Error: {sqlEx.Message}", "SP_LOGISTICS_CREATE_LOCATION");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetLogisticsLocationsAsync. BedNo={BedNo}", bedNo);
+            await _logService.LogAsync(ex.Message, "SP_LOGISTICS_CREATE_LOCATION");
+        }
+
+        return locations;
+    }
+
+    public async Task<LogisticsCreateResult> CreateLogisticsRequestAsync(LogisticsCreateRequest request)
+    {
+        var response = new LogisticsCreateResult();
+        try
+        {
+            string proc = (request.Process ?? string.Empty).Trim().ToUpperInvariant();
+
+            using SqlConnection con = new SqlConnection(GetCs());
+            using SqlCommand cmd = new SqlCommand("[dbo].[SP_LOGISTICS_CREATE]", con);
+            cmd.CommandType = CommandType.StoredProcedure;
+
+            cmd.Parameters.Add("@Process", SqlDbType.VarChar, 30).Value = proc;
+            cmd.Parameters.Add("@BedNo", SqlDbType.VarChar, 100).Value = (request.BedNo ?? string.Empty).Trim();
+            cmd.Parameters.Add("@CategoryId", SqlDbType.VarChar, 50).Value = (request.CategoryId ?? string.Empty).Trim();
+            cmd.Parameters.Add("@RequestDate", SqlDbType.VarChar, 20).Value = (request.RequestDate ?? string.Empty).Trim();
+            cmd.Parameters.Add("@RequestTime", SqlDbType.VarChar, 20).Value = (request.RequestTime ?? string.Empty).Trim();
+            cmd.Parameters.Add("@VehicleNumber", SqlDbType.NVarChar, 200).Value = (request.VehicleNumber ?? string.Empty).Trim();
+            cmd.Parameters.Add("@PickupLocation", SqlDbType.NVarChar, 200).Value = (request.PickupLocation ?? string.Empty).Trim();
+            cmd.Parameters.Add("@ContactNo", SqlDbType.VarChar, 50).Value = (request.ContactNo ?? string.Empty).Trim();
+            cmd.Parameters.Add("@Destination", SqlDbType.NVarChar, 200).Value = (request.Destination ?? string.Empty).Trim();
+            cmd.Parameters.Add("@Reason", SqlDbType.NVarChar, 300).Value = (request.Reason ?? string.Empty).Trim();
+            cmd.Parameters.Add("@Remarks", SqlDbType.NVarChar, 500).Value = (request.Remarks ?? string.Empty).Trim();
+            cmd.Parameters.Add("@Quantity", SqlDbType.Int).Value = request.Quantity > 0 ? request.Quantity : 1;
+
+            await con.OpenAsync();
+            using SqlDataReader reader = await cmd.ExecuteReaderAsync();
+
+            if (await reader.ReadAsync())
+            {
+                response.RequestNo = reader["RequestNo"] == DBNull.Value ? string.Empty : reader["RequestNo"].ToString() ?? string.Empty;
+                response.Result = reader["Result"] == DBNull.Value ? string.Empty : reader["Result"].ToString() ?? string.Empty;
+                response.Category = reader["Category"] == DBNull.Value ? string.Empty : reader["Category"].ToString() ?? string.Empty;
+            }
+
+            response.Success = string.Equals(response.Result, "TRUE", StringComparison.OrdinalIgnoreCase);
+            _logger.LogInformation("CreateLogisticsRequestAsync -> Process={Process}, RequestNo={RequestNo}, Result={Result}",
+                proc, response.RequestNo, response.Result);
+        }
+        catch (SqlException sqlEx)
+        {
+            _logger.LogError(sqlEx, "SQL Error in CreateLogisticsRequestAsync. Process={Process}", request?.Process);
+            await _logService.LogAsync($"SQL Error: {sqlEx.Message}", "SP_LOGISTICS_CREATE");
+            response.Success = false;
+            response.Result = sqlEx.Message;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in CreateLogisticsRequestAsync. Process={Process}", request?.Process);
+            await _logService.LogAsync(ex.Message, "SP_LOGISTICS_CREATE");
+            response.Success = false;
+            response.Result = ex.Message;
+        }
+
+        return response;
+    }
+
     public async Task<LoginPatientResult> LoginByRoomNoAsync(string roomNo)
     {
         LoginPatientResult result = null;

@@ -18,7 +18,7 @@
 
     var ID_KEYS = ["feedbackid", "id"];
     var TITLE_KEYS = ["category", "categoryname", "feedbackcategory", "department", "departmentname", "servicename", "service", "section", "topic", "area", "module", "questioncategory", "title", "question", "questiontext"];
-    var TEXT_KEYS = ["comment", "comments", "feedbackcomment", "feedbackcomments", "usercomment", "feedbacktext", "feedback", "remarks", "remark", "userresponse", "response", "reason", "description", "notes", "text", "message", "summary", "feedbacksummary"];
+    var TEXT_KEYS = ["patientfeedbacksummary", "feedbacksummary", "comment", "comments", "feedbackcomment", "feedbackcomments", "usercomment", "feedbacktext", "feedback", "remarks", "remark", "userresponse", "response", "reason", "description", "notes", "text", "message", "summary"];
     var MOOD_KEYS = ["sentiment", "mood", "satisfaction", "satisfactionlevel", "rating", "experience", "feedbacktype", "feedbackstatus", "status", "type", "answer"];
     var MOODS = {
         satisfied: { label: "Satisfied", icon: "fa-face-smile", strict: ["satisfied", "verysatisfied", "positive", "satisfactory"], loose: ["happy", "good", "excellent"] },
@@ -215,6 +215,9 @@
 
         var title = takeFirst(values, TITLE_KEYS);
         var text = takeFirst(values, TEXT_KEYS);
+        values = values.filter(function (entry) {
+            return entry.name !== "feedbacksummary" && entry.name !== "patientfeedbacksummary";
+        });
 
         if (children.length && !text) {
             children.forEach(function (child) { collectEntries(child.value, child.title || title || fallbackTitle, id, entries); });
@@ -421,7 +424,7 @@
                     '<button type="button" class="uai-link uai-retry" hidden>Try again</button>' +
                     '<button type="button" class="uai-link uai-again">' +
                         '<img src="/images/voice-agent/refresh.png" alt="" width="14" height="14">' +
-                        'Talk to Thara again' +
+                        'Talk to Alice again' +
                     '</button>' +
                 '</div>' +
             '</div>';

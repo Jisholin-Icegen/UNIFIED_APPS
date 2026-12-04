@@ -10,13 +10,24 @@
     const callLayer = document.getElementById("callLayer");
     if (!frameLayer || !frame) return;
 
-    const INCOMING_READY_MS = 1200;
+    const INCOMING_READY_MS = 150;
+
+    function uaiTrace(label, detail, withStack) {
+        try {
+            const stack = withStack
+                ? " <- " + String(new Error().stack || "").split("\n").slice(3, 7).map(function (line) { return line.trim(); }).join(" <- ")
+                : "";
+            /*            console.info("[UnifiedAI] " + label + (detail ? " | " + detail : "") + stack);*/
+        } catch (e) { }
+    }
     let incomingFrame = null;
     let incomingTimer = null;
     let spareFrame = createSpareFrame(frame);
     frame.style.zIndex = "2";
     attachFrameEvents(frame);
     attachFrameEvents(spareFrame);
+    fillLayer(frame);
+    fillLayer(spareFrame);
 
     function createSpareFrame(source) {
         const spare = document.createElement("iframe");
@@ -30,6 +41,7 @@
             if (computed[name]) spare.style[name] = computed[name];
         });
         spare.style.border = computed.borderTopWidth === "0px" ? "0" : computed.border;
+        spare.style.display = "block";
         spare.style.visibility = "hidden";
         spare.style.zIndex = "1";
         source.parentNode.appendChild(spare);
@@ -46,6 +58,7 @@
         && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(window.location.hostname);
 
     const routes = {
+        communication: "/Communication/Index",
         room_comfort: "/RoomComfort/Index",
         logistics: "/Logistics/Index",
         video_request: "/MyDailyCare/Index",
@@ -54,6 +67,7 @@
         appointments: "/Appointments/Index",
         my_library: "/MyLibrary/Index",
         discharge: "/Discharge/Index",
+        food_dining: "/FoodDining/FoodDining",
         food_explore: "/FoodDining/FoodDining",
         food_other_services: "/FoodDining/OtherServices",
         food_order: "/FoodDining/MenuItems",
@@ -64,6 +78,19 @@
         feedback: "/OverAllFeedback/Index"
     };
 
+    const departmentCatalog = [
+        { name: "Communication", route: "/Communication/Index" },
+        { name: "My Daily Care", route: "/MyDailyCare/Index" },
+        { name: "Room & Comfort", route: "/RoomComfort/Index" },
+        { name: "Food & Dining", route: "/FoodDining/FoodDining" },
+        { name: "Logistics", route: "/Logistics/Index" },
+        { name: "Medications", route: "/Medication/Index" },
+        { name: "Appointments", route: "/Appointments/Index" },
+        { name: "My Library", route: "/MyLibrary/Index" },
+        { name: "Discharge", route: "/Discharge/Index" },
+        { name: "Feedback", route: "/OverAllFeedback/Index" }
+    ];
+
     const BLOCKED_LABEL_REGEX = /\b(log\s*out|logout|log\s*off|sign\s*out|signout|sign\s*off|end\s*(the\s*)?(call|session)|hang\s*up|disconnect\s*call|delete\s*account|exit\s*app)\b/i;
     const BLOCKED_ROUTE_REGEX = /^\/(?:account\/)?(?:log-?out|log-?off|sign-?out|log-?in|prelanding)(?:\/|\?|$)/i;
     const BLOCKED_HINT_REGEX = /log-?out|sign-?out|log-?off|end-?call|hang-?up/i;
@@ -72,6 +99,7 @@
     const CONTEXT_MIN_GAP_MS = 500;
     const NAVIGATION_TIMEOUT_MS = 8000;
     const SUCCESS_POPUP_MS = 2000;
+    const TRACK_DELAY_MS = 1500;
     const SUCCESS_POPUP_POLL_MS = 200;
     const AFTER_SUBMIT_REDIRECT_MS = 2000;
     const VIDEO_POLL_MS = 2500;
@@ -130,26 +158,124 @@
     }
 
     const LOCK_Z = 2147483646;
-    let touchShield = null;
+    const LOCK_ALLOW_SELECTOR = "#unifiedAiFloatingBar, #unifiedAiSuggestions, .video-overlay.show, #videoModal, #videoPopup, [data-video-popup='true']";
+    const LOCK_HTML_CLASS = "uai-lock-scroll-only";
+    const LOCK_SCAN_MS = 1000;
+    const NAV_CACHE_KEY = "uaiNavItems";
+    const lockedDocs = new WeakSet();
 
-    function ensureTouchLockStyle() {
-        if (document.getElementById("unifiedAiTouchLockStyle")) return;
-        const style = document.createElement("style");
-        style.id = "unifiedAiTouchLockStyle";
-        style.textContent =
-            "#unifiedAiTouchShield{position:fixed;inset:0;width:100vw;height:100vh;z-index:" + LOCK_Z + ";" +
-            "background:transparent;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:not-allowed}" +
-            "#unifiedAiTouchShield[hidden]{display:none!important}" +
+    function readNavCache() {
+        try {
+            const list = JSON.parse(sessionStorage.getItem(NAV_CACHE_KEY) || "[]");
+            return Array.isArray(list) ? list : [];
+        } catch (e) { return []; }
+    }
+
+    function writeNavCache(list) {
+        try { sessionStorage.setItem(NAV_CACHE_KEY, JSON.stringify(list.slice(0, 40))); } catch (e) { }
+    }
+
+    function lockCss() {
+        const root = "html." + LOCK_HTML_CLASS;
+        const allowed = [
+            "[data-uai-scroll]",
+            "#unifiedAiModuleLayer", "#unifiedAiModuleFrame", "#unifiedAiModuleFrameB",
+            "#unifiedAiFloatingBar", "#unifiedAiFloatingBar *",
+            "#unifiedAiSuggestions", "#unifiedAiSuggestions *",
+            ".video-overlay.show", ".video-overlay.show *",
+            "#videoModal", "#videoModal *", "#videoPopup", "#videoPopup *",
+            "[data-video-popup='true']", "[data-video-popup='true'] *"
+        ].map(function (selector) { return root + " " + selector; }).join(",");
+        return root + " *{pointer-events:none!important}" +
+            root + ",html." + LOCK_HTML_CLASS + " body," + allowed + "{pointer-events:auto!important}" +
             "body.uai-call-locked .fab-wrap,body.uai-call-locked .fab-overlay{pointer-events:none!important}" +
             "body.uai-call-locked .video-overlay,body.uai-call-locked #videoModal,body.uai-call-locked #videoPopup,body.uai-call-locked [data-video-popup='true']{" +
-            "z-index:" + (LOCK_Z + 2) + "!important;pointer-events:auto!important}" +
+            "z-index:" + (LOCK_Z + 2) + "!important}" +
             "#unifiedAiFloatingBar:not([hidden]):not(.is-minimized){display:flex!important;flex-direction:row!important;overflow:visible!important;width:max-content!important;" +
-            "min-width:min(340px,calc(100vw - 24px))!important;pointer-events:auto!important;z-index:2147483647!important}" +
+            "min-width:min(340px,calc(100vw - 24px))!important;z-index:2147483647!important}" +
             "#unifiedAiFloatingBar:not(.is-minimized) #unifiedAiBarMicButton,#unifiedAiFloatingBar:not(.is-minimized) .unified-ai-bar-action{" +
-            "display:grid!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;flex-shrink:0!important}" +
+            "display:grid!important;visibility:visible!important;opacity:1!important;flex-shrink:0!important}" +
             "body.uai-call-locked #unifiedAiFloatingBar:not([hidden]){z-index:" + (LOCK_Z + 1) + "!important}" +
             "body.uai-call-locked #unifiedAiSuggestions{z-index:" + (LOCK_Z + 1) + "!important}";
-        document.head.appendChild(style);
+    }
+
+    function shouldBlockInput(event) {
+        if (!event.isTrusted) return false;
+        const doc = event.target && event.target.ownerDocument;
+        if (!doc || !doc.documentElement.classList.contains(LOCK_HTML_CLASS)) return false;
+        const target = event.target instanceof Element ? event.target : null;
+        return !(target && target.closest(LOCK_ALLOW_SELECTOR));
+    }
+
+    function installGuardsOn(doc) {
+        ["click", "dblclick", "auxclick", "pointerup", "mouseup", "touchend"].forEach(function (type) {
+            doc.addEventListener(type, function (event) {
+                if (!shouldBlockInput(event)) return;
+                if (event.cancelable) event.preventDefault();
+                event.stopImmediatePropagation();
+            }, true);
+        });
+        doc.addEventListener("keydown", function (event) {
+            if (!shouldBlockInput(event)) return;
+            if (event.key === "Enter" || event.key === " " || event.key === "Spacebar") {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, true);
+        doc.addEventListener("beforeinput", function (event) {
+            if (!shouldBlockInput(event)) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+    }
+
+    function markScrollContainers(doc) {
+        const view = doc && doc.defaultView;
+        if (!view || !doc.body) return;
+        Array.prototype.forEach.call(doc.querySelectorAll("[data-uai-scroll]"), function (element) {
+            if (element.scrollHeight <= element.clientHeight + 2 && element.scrollWidth <= element.clientWidth + 2) {
+                element.removeAttribute("data-uai-scroll");
+            }
+        });
+        Array.prototype.forEach.call(doc.body.querySelectorAll("*"), function (element) {
+            if (element.hasAttribute("data-uai-scroll")) return;
+            if (element.scrollHeight <= element.clientHeight + 2 && element.scrollWidth <= element.clientWidth + 2) return;
+            const style = view.getComputedStyle(element);
+            if (/(auto|scroll)/.test(style.overflowY + " " + style.overflowX)) {
+                element.setAttribute("data-uai-scroll", "1");
+            }
+        });
+    }
+
+    function applyLockToDocument(doc, locked) {
+        if (!doc || !doc.documentElement || !doc.head) return;
+        try {
+            if (!lockedDocs.has(doc)) {
+                lockedDocs.add(doc);
+                const style = doc.createElement("style");
+                style.id = "unifiedAiTouchLockStyle";
+                style.textContent = lockCss();
+                doc.head.appendChild(style);
+                installGuardsOn(doc);
+            }
+            doc.documentElement.classList.toggle(LOCK_HTML_CLASS, !!locked);
+            if (locked) markScrollContainers(doc);
+        } catch (error) { }
+    }
+
+    function frameDocuments() {
+        const docs = [];
+        [frame, spareFrame, incomingFrame].forEach(function (target) {
+            if (!target) return;
+            try {
+                if (target.contentDocument && !docs.includes(target.contentDocument)) docs.push(target.contentDocument);
+            } catch (error) { }
+        });
+        return docs;
+    }
+
+    function isCallLocked() {
+        return !!document.body && document.body.classList.contains("uai-call-locked");
     }
 
     function isVideoAction(action) {
@@ -317,21 +443,11 @@
     }
 
     function setTouchLock(locked) {
-        ensureTouchLockStyle();
-        if (locked && !touchShield) {
-            touchShield = document.createElement("div");
-            touchShield.id = "unifiedAiTouchShield";
-            touchShield.setAttribute("aria-hidden", "true");
-            ["pointerdown", "click", "touchstart", "wheel", "contextmenu"].forEach(function (type) {
-                touchShield.addEventListener(type, function (event) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                }, { passive: false });
-            });
-            document.body.appendChild(touchShield);
-        }
-        if (touchShield) touchShield.hidden = !locked;
+        const legacyShield = document.getElementById("unifiedAiTouchShield");
+        if (legacyShield) legacyShield.remove();
         document.body.classList.toggle("uai-call-locked", !!locked);
+        applyLockToDocument(document, locked);
+        frameDocuments().forEach(function (doc) { applyLockToDocument(doc, locked); });
     }
 
     function normalizeText(value) {
@@ -431,6 +547,326 @@
         return discoveredRoutes()[wanted] || null;
     }
 
+    /* ---------- Dynamic department resolution + intents ---------- */
+
+    function deptKey(value) {
+        return String(value || "").toLowerCase().replace(/&/g, " ").replace(/\band\b/g, " ").replace(/[^a-z0-9]/g, "");
+    }
+
+    // Everything the app knows how to reach right now. Nothing here is page-specific:
+    // static routes + the nav cache saved from Home + live nav buttons + the open frame's items.
+    // Reads the department tabs from the Home page itself, so any page (Tracking included) knows them.
+    let navHarvest = null;
+    function harvestHomeNav(force) {
+        if (navHarvest && !force) return navHarvest;
+        let homeUrl = "/Home";
+        try { if (window.BedContext && typeof window.BedContext.url === "function") homeUrl = window.BedContext.url("Home"); } catch (e) { }
+        navHarvest = fetch(homeUrl, { credentials: "same-origin", cache: "no-store" })
+            .then(function (response) { return response.ok ? response.text() : ""; })
+            .then(function (html) {
+                if (!html) return 0;
+                const doc = new DOMParser().parseFromString(html, "text/html");
+                const found = [];
+                Array.prototype.forEach.call(doc.querySelectorAll("#pageNav .navBtn, #pageNav [data-route], #pageNav [data-page], .navBtn[data-page]"), function (el) {
+                    const name = normalizeText(el.textContent);
+                    const page = String(el.getAttribute("data-page") || "").trim();
+                    const route = String(el.getAttribute("data-route") || (page ? "/" + page.replace(/^\/+/, "") : "")).split("?")[0];
+                    if (!name || route.charAt(0) !== "/" || BLOCKED_ROUTE_REGEX.test(route) || BLOCKED_LABEL_REGEX.test(name)) return;
+                    found.push({ name: name, route: route });
+                });
+                if (found.length) {
+                    const known = {};
+                    writeNavCache(found.concat(readNavCache()).filter(function (item) {
+                        const id = item && item.route ? String(item.route).toLowerCase() : "";
+                        if (!id || known[id]) return false;
+                        known[id] = true;
+                        return true;
+                    }));
+                }
+                /*                console.info("[UnifiedAI] departments read from Home:", found.map(function (d) { return d.name; }));*/
+                return found.length;
+            })
+            .catch(function () { return 0; });
+        return navHarvest;
+    }
+
+    function knownDepartments() {
+        const seen = {};
+        const list = [];
+        function add(name, route) {
+            const path = String(route || "").split("?")[0];
+            const label = normalizeText(name);
+            if (!label || !path || BLOCKED_ROUTE_REGEX.test(path) || isBlockedElement(null, label, path)) return;
+            const id = path.toLowerCase();
+            if (seen[id]) return;
+            seen[id] = true;
+            list.push({ name: label, route: path, k: deptKey(label) });
+        }
+        departmentCatalog.forEach(function (item) { add(item.name, item.route); });
+        Object.keys(routes).forEach(function (key) { add(key.replace(/_/g, " "), routes[key]); });
+        readNavCache().forEach(function (item) { if (item) add(item.name, item.route); });
+        Array.prototype.forEach.call(document.querySelectorAll("#pageNav .navBtn, #pageNav [data-route], #pageNav [data-page]"), function (el) {
+            add(el.innerText || el.textContent, elementRoute(el));
+        });
+        const ctx = latestFrameContext;
+        if (ctx && Array.isArray(ctx.items)) {
+            ctx.items.forEach(function (item) { if (item && item.route) add(item.name || item.label, item.route); });
+        }
+        return list;
+    }
+
+    function resolveDepartment(name) {
+        const wanted = deptKey(name);
+        if (!wanted) return null;
+        const list = knownDepartments();
+        const exact = list.filter(function (d) { return d.k === wanted; });
+        if (exact.length) return exact[0];
+        const byController = list.filter(function (d) { return deptKey(stripPath(d.route).split("/")[0]) === wanted; });
+        if (byController.length) return byController[0];
+        const loose = list.filter(function (d) {
+            return d.k.length >= 4 && wanted.length >= 4 && (d.k.indexOf(wanted) !== -1 || wanted.indexOf(d.k) !== -1);
+        }).sort(function (a, b) {
+            return Math.abs(a.k.length - wanted.length) - Math.abs(b.k.length - wanted.length);
+        });
+        return loose[0] || null;
+    }
+
+    function extractTrackingDetails(doc) {
+        if (!doc || !doc.body) return [];
+        const details = [];
+        const seen = new Set();
+        const root = doc.getElementById("pageContent") || doc.body;
+        const view = doc.defaultView;
+        const nodes = Array.from(root.querySelectorAll(".card, .status-card, .tracking-card, .info-card, .detail-row, tr, li, p, div"));
+        nodes.forEach(function (el) {
+            if (el.closest("[hidden], [aria-hidden='true'], .modal-overlay, .rs-modal-overlay, .video-overlay, #videoModal, #videoPopup, #requestSuccessScreen, button, a, select, input, textarea, #unifiedAiFloatingBar, #unifiedAiTestPanel, #callLayer, #endedLayer")) return;
+            if (el.children.length > 4) return;
+            if (view) {
+                const style = view.getComputedStyle(el);
+                if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0 || !el.getClientRects().length) return;
+            }
+            const raw = normalizeText(el.innerText || el.textContent || "").slice(0, 160);
+            if (!raw || raw.length < 2) return;
+            const kvMatch = raw.match(/^([A-Za-z][A-Za-z0-9 /_-]{1,40}):\s*(.+)$/);
+            if (kvMatch) {
+                const k = normalizeText(kvMatch[1]);
+                const v = normalizeText(kvMatch[2]);
+                const sig = (k + ":" + v).toLowerCase();
+                if (!seen.has(sig) && details.length < 40) {
+                    seen.add(sig);
+                    seen.add(k.toLowerCase());
+                    seen.add((k + ":").toLowerCase());
+                    seen.add(v.toLowerCase());
+                    details.push({ label: k, value: v });
+                }
+            }
+        });
+        return details;
+    }
+
+    function withDepartments(context) {
+        if (!context) return context;
+        let enriched = context;
+        if (!enriched.details || !enriched.details.length) {
+            let targetDoc = document;
+            if (frameLayer.classList.contains("is-open")) {
+                try { if (frame.contentDocument) targetDoc = frame.contentDocument; } catch (e) { }
+            }
+            const details = extractTrackingDetails(targetDoc);
+            if (details.length) enriched = Object.assign({}, enriched, { details: details });
+        }
+        if (enriched.departments) return enriched;
+        const departments = knownDepartments().map(function (d) { return { name: d.name, route: d.route }; });
+        return departments.length ? Object.assign({}, enriched, { departments: departments }) : enriched;
+    }
+
+    function normalizeIncomingAction(action) {
+        const base = Object.assign({}, action);
+        if (Array.isArray(base.fields)) {
+            base.fields.forEach(function (field) {
+                if (!field || !field.label) return;
+                const key = String(field.label).trim().toLowerCase();
+                const val = field.value == null ? "" : String(field.value).trim();
+                if (key.indexOf("request date") !== -1 && !base.requestDate) base.requestDate = val;
+                else if (key.indexOf("request time") !== -1 && !base.requestTime) base.requestTime = val;
+                else if ((key.indexOf("license plate") !== -1 || key.indexOf("vehicle") !== -1) && !base.vehicleNumber) base.vehicleNumber = val;
+                else if ((key.indexOf("entrance") !== -1 || key.indexOf("pickup") !== -1 || key.indexOf("valet location") !== -1) && !base.pickupLocation) base.pickupLocation = val;
+                else if ((key.indexOf("phone") !== -1 || key.indexOf("contact") !== -1) && !base.contactNo) base.contactNo = val;
+                else if (key.indexOf("destination") !== -1 && !base.destination) base.destination = val;
+                else if (key.indexOf("reason") !== -1 && !base.reason) base.reason = val;
+                else if ((key.indexOf("remark") !== -1 || key.indexOf("instruction") !== -1 || key.indexOf("detail") !== -1) && !base.remarks) base.remarks = val;
+            });
+        }
+        if (!base.pickupLocation && base.location) base.pickupLocation = base.location;
+        if (!base.contactNo && (base.phone || base.contact || base.guestPhone)) {
+            base.contactNo = base.phone || base.contact || base.guestPhone;
+        }
+        if (!base.vehicleNumber && base.vehicle) base.vehicleNumber = base.vehicle;
+        return base;
+    }
+
+    function runDepartmentAction(action, retried) {
+        const normalized = normalizeIncomingAction(action);
+        const requested = normalized.department || normalized.module || normalized.target;
+        const found = resolveDepartment(requested);
+        if (!found) {
+            if (!retried) {
+                harvestHomeNav(true).then(function () { runDepartmentAction(normalized, true); });
+                return;
+            }
+            const names = knownDepartments().map(function (d) { return d.name; });
+            console.warn("[UnifiedAI] unknown department:", requested, names);
+            reportResult(normalized, false, { departments: names }, "Unknown department: " + requested);
+            return;
+        }
+        const url = withContext(new URL(found.route, window.location.origin));
+        if (/^\/FoodDining(?:\/Index)?\/?$/i.test(url.pathname)) url.pathname = "/FoodDining/FoodDining";
+        const target = routeTargetForPath(url.pathname);
+        const routed = Object.assign({}, normalized, {
+            action: normalized.action === "department.intent" ? "request.create" : normalized.action,
+            module: target
+        });
+        if (frameLayer.classList.contains("is-open") && activeTarget === target) sendActionToFrame(routed);
+        else loadFrameUrl(url, target, routed);
+    }
+
+    const intentQueue = [];
+    let intentBusy = false;
+    let intentSeq = 0;
+
+    // payload: { bed_id, intents: [{ department, category, remarks, submit }] }
+    function handleIntents(payload) {
+        const list = payload && Array.isArray(payload.intents) ? payload.intents : [];
+        list.forEach(function (intent) {
+            if (intent && typeof intent === "object" && (intent.department || intent.module)) intentQueue.push(intent);
+        });
+        if (!intentBusy) drainIntents();
+    }
+
+    function drainIntents() {
+        const intent = intentQueue.shift();
+        if (!intent) { intentBusy = false; return; }
+        intentBusy = true;
+        const id = intent.request_id || "intent-" + Date.now().toString(36) + "-" + (++intentSeq);
+        let done = false;
+        let timer = null;
+        function finish() {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            window.removeEventListener("unified-ai:action-result", onResult);
+            setTimeout(drainIntents, intent.submit === true ? 1500 : 300);
+        }
+        function onResult(event) {
+            if (event.detail && event.detail.request_id === id) finish();
+        }
+        window.addEventListener("unified-ai:action-result", onResult);
+        timer = setTimeout(finish, 25000);
+        handleAction(Object.assign({}, intent, {
+            action: "department.intent",
+            request_id: id,
+            department: intent.department || intent.module,
+            category: intent.category || "",
+            remarks: intent.remarks || "",
+            submit: intent.submit === true
+        }));
+    }
+
+
+    function requestIdFromPopup(popup) {
+
+        try {
+            const view = popup.ownerDocument.defaultView;
+            const known = view && view._currentModalRequestId;
+            if (known && /^\d{1,12}$/.test(String(known))) return String(known);
+        } catch (error) { }
+        const text = String(popup.innerText || popup.textContent || "");
+        const match = text.match(/request\s*(?:id|no\.?|number)?\s*[:#]?\s*#?\s*(\d{1,12})/i) || text.match(/#\s*(\d{2,12})/);
+        return match ? match[1] : "";
+    }
+
+    function closeHostPopupSoon(popup, delay) {
+        if (popup.ownerDocument !== document) return;
+        setTimeout(function () {
+            if (popup.__uaiClosedAt && Date.now() - popup.__uaiClosedAt < 1500) return;
+            popup.__uaiClosedAt = Date.now();
+            closeSuccessPopup(popup);
+        }, delay || 700);
+    }
+
+    function trackingFrameShows(requestId) {
+        if (!frameLayer.classList.contains("is-open") || !frameReady) return false;
+        try {
+            const loc = frame.contentWindow.location;
+            return /\/tracking\/?$/i.test(loc.pathname)
+                && new URLSearchParams(loc.search).get("RequestID") === String(requestId);
+        } catch (error) {
+            return false;
+        }
+    }
+
+    // When the call was started on a full Tracking page, that page stays underneath the module layer.
+    // Keep it on the newest request so closing the layer never reveals an old one.
+    function syncHostTrackingPage(requestId) {
+        if (!requestId || !/\/tracking\/?$/i.test(window.location.pathname)) return;
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.set("RequestID", String(requestId));
+            url.searchParams.delete("orderIds");
+            url.searchParams.delete("requestId");
+            window.history.replaceState(window.history.state, "", url.toString());
+            window.urlParams = new URLSearchParams(url.search);
+            try {
+                sessionStorage.removeItem("orderIds");
+                sessionStorage.setItem("requestId", String(requestId));
+            } catch (e) { }
+            if (typeof window.getTrackingInfo === "function") window.getTrackingInfo();
+            uaiTrace("host Tracking page refreshed", "RequestID=" + requestId);
+        } catch (error) { }
+    }
+
+    function openTrackingFromPopup(popup) {
+        const view = popup.ownerDocument.defaultView;
+        const path = String(view && view.location ? view.location.pathname : "");
+        if (/\/(mydailycare|tracking)(\/|$)/i.test(path)) return false;
+        popup.__uaiTrackAt = Date.now();
+        const requestId = requestIdFromPopup(popup);
+        if (requestId) syncHostTrackingPage(requestId);
+
+        if (requestId && !/\/fooddining(\/|$)/i.test(path)) {
+            try {
+                sessionStorage.removeItem("orderIds");
+                sessionStorage.setItem("requestId", requestId);
+            } catch (e) { }
+
+            if (trackingFrameShows(requestId)) {
+                closeHostPopupSoon(popup, 200);
+                return true;
+            }
+
+            const targetUrl = withContext(new URL("/Tracking?RequestID=" + encodeURIComponent(requestId), window.location.origin));
+            /*            console.info("[UnifiedAI] Request #" + requestId + " raised, opening Tracking");*/
+
+            if (loadFrameUrl(targetUrl, "tracking", null)) {
+                closeHostPopupSoon(popup, 700);
+                return true;
+            }
+        }
+
+        const button = popup.querySelector(".success-track-btn")
+            || Array.from(popup.querySelectorAll("button, a")).find(function (el) {
+                return /track\s*status/i.test(el.textContent || "");
+            });
+        if (!button) {
+            popup.__uaiTrackAt = 0;
+            return false;
+        }
+        /*        console.info("[UnifiedAI] opening Tracking through the Track Status button");*/
+        button.click();
+        closeHostPopupSoon(popup, 700);
+        return true;
+    }
+
     function routeTargetForPath(path) {
         const normalized = stripPath(path);
         const withoutIndex = normalized.replace(/\/index$/, "");
@@ -507,6 +943,7 @@
     }
 
     function resetModuleFrame() {
+        uaiTrace("resetModuleFrame", "", true);
         clearPendingNavigation(false, null, "The module closed before navigation finished.");
         frameReady = false;
         pendingFrameSrc = "";
@@ -559,7 +996,7 @@
     }
 
     function currentPageContext() {
-        return frameLayer.classList.contains("is-open") ? latestFrameContext : homePageContext();
+        return withDepartments(frameLayer.classList.contains("is-open") ? latestFrameContext : homePageContext());
     }
 
     function notifyTestContextChanged() {
@@ -791,6 +1228,17 @@
             })
             .filter(Boolean);
 
+        const liveNav = Array.from(document.querySelectorAll("#pageNav .navBtn, #pageNav [data-route], #pageNav [data-page]"))
+            .filter(isVisible)
+            .map(function (item) {
+                const name = text(item.querySelector("h1, h2, h3, h4, .card-title") || item, 70);
+                const route = text(elementRoute(item), 120).split("?")[0];
+                if (!name || !route || isBlockedElement(item, name, route)) return null;
+                return { name: name, route: route };
+            })
+            .filter(Boolean);
+        if (liveNav.length) writeNavCache(liveNav);
+
         const context = {
             route: isHomeHost() ? "/Home/Index" : window.location.pathname,
             title: document.title,
@@ -839,6 +1287,46 @@
             actions: actions
         };
 
+        if (!liveNav.length) {
+            const knownRoutes = new Set(context.items.map(function (item) { return String(item.route || "").toLowerCase(); }));
+            readNavCache().forEach(function (cached) {
+                if (!cached || !cached.name || !cached.route || knownRoutes.has(String(cached.route).toLowerCase())) return;
+                if (context.items.length >= 80) return;
+                context.items.push({ name: cached.name, label: cached.name, route: cached.route, disabled: false });
+            });
+        }
+
+        const details = [];
+        const seenDetails = new Set();
+        const detailContainers = Array.from(document.querySelectorAll(
+            "#pageContent .card, #pageContent .status-card, #pageContent .tracking-card, #pageContent .info-card, #pageContent .detail-row, #pageContent tr, #pageContent li, #pageContent p, #pageContent div"
+        ));
+        detailContainers.forEach(function (el) {
+            if (!isVisible(el) || el.closest("button, a, select, input, textarea, #unifiedAiFloatingBar, #unifiedAiTestPanel")) return;
+            if (el.children.length > 4) return;
+            const raw = text(el, 160);
+            if (!raw || raw.length < 2) return;
+            const kvMatch = raw.match(/^([A-Za-z][A-Za-z0-9 /_-]{1,40}):\s*(.+)$/);
+            if (kvMatch) {
+                const k = normalizeText(kvMatch[1]);
+                const v = normalizeText(kvMatch[2]);
+                const sig = (k + ":" + v).toLowerCase();
+                if (!seenDetails.has(sig) && details.length < 40) {
+                    seenDetails.add(sig);
+                    details.push({ label: k, value: v });
+                }
+                return;
+            }
+            if (el.children.length === 0 && raw.length <= 100 && !/^(copyright|©|thursday|monday|tuesday|wednesday|friday|saturday|sunday)/i.test(raw)) {
+                const sig = raw.toLowerCase();
+                if (!seenDetails.has(sig) && details.length < 40) {
+                    seenDetails.add(sig);
+                    details.push({ text: raw });
+                }
+            }
+        });
+        if (details.length) context.details = details;
+
         const cart = cartContext();
         if (cart) context.cart = cart;
         return context;
@@ -855,7 +1343,8 @@
             }
         }
         if (!context) return;
-        const signature = JSON.stringify(context);
+        const outgoing = withDepartments(context);
+        const signature = JSON.stringify(outgoing);
         if (signature === lastSentContext) return;
         const routeChanged = String(context.route || "") !== lastContextRoute;
         const wait = (forceImmediate || routeChanged) ? 0 : CONTEXT_MIN_GAP_MS - (Date.now() - lastContextSentAt);
@@ -868,7 +1357,8 @@
             }
             return;
         }
-        if (window.sendVoiceAgentMessage({ type: "app_context", context: context })) {
+        const sessionId = window.UnifiedAIBridge ? window.UnifiedAIBridge.sessionId : "";
+        if (window.sendVoiceAgentMessage({ type: "app_context", session_id: sessionId, context: outgoing })) {
             lastSentContext = signature;
             lastContextSentAt = Date.now();
             lastContextRoute = String(context.route || "");
@@ -885,7 +1375,7 @@
                 screenWakeLock = null;
             }, { once: true });
         } catch (error) {
-            console.info("Screen wake lock is unavailable:", error && error.message ? error.message : error);
+            /*            console.info("Screen wake lock is unavailable:", error && error.message ? error.message : error);*/
         } finally {
             wakeLockRequestPending = false;
         }
@@ -899,7 +1389,7 @@
         const lock = screenWakeLock;
         screenWakeLock = null;
         if (lock && !lock.released) lock.release().catch(function (error) {
-            console.info("Could not release screen wake lock:", error && error.message ? error.message : error);
+            /*            console.info("Could not release screen wake lock:", error && error.message ? error.message : error);*/
         });
     }
 
@@ -943,7 +1433,113 @@
         if (state === "connected" && !simulatedSession) sendCurrentPageContext(false);
     }
 
+    const LAYOUT_PROPS = ["position", "top", "right", "bottom", "left", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "borderRadius"];
+
+    // The spare frame is created while the layer is hidden, so its copied size can be wrong.
+    // Copy the layout again from the frame that is really on screen.
+    function copyFrameLayout(from, to) {
+        fillLayer(to);
+        return true;
+    }
+
+    function fillLayer(target) {
+        try {
+            if (window.getComputedStyle(frameLayer).position === "static") frameLayer.style.position = "fixed";
+        } catch (error) { }
+        target.style.position = "absolute";
+        target.style.top = "0";
+        target.style.left = "0";
+        target.style.right = "auto";
+        target.style.bottom = "auto";
+        target.style.width = "100%";
+        target.style.height = "100%";
+        target.style.maxWidth = "none";
+        target.style.maxHeight = "none";
+        target.style.border = "0";
+        target.style.display = "block";
+    }
+
+    function traceFrameBox(label) {
+        try {
+            const rect = frame.getBoundingClientRect();
+            const computed = window.getComputedStyle(frame);
+            const layerStyle = window.getComputedStyle(frameLayer);
+            const doc = frame.contentDocument;
+            const wrapper = doc && doc.querySelector(".app-wrapper");
+            const wrapperStyle = wrapper ? doc.defaultView.getComputedStyle(wrapper) : null;
+            uaiTrace(label, "frame " + frame.id + " " + Math.round(rect.width) + "x" + Math.round(rect.height)
+                + " at " + Math.round(rect.left) + "," + Math.round(rect.top)
+                + " display=" + computed.display + " visibility=" + computed.visibility + " opacity=" + computed.opacity
+                + " position=" + computed.position + " z=" + computed.zIndex
+                + " | layer display=" + layerStyle.display + " z=" + layerStyle.zIndex
+                + " | doc textLen=" + (doc && doc.body ? String(doc.body.innerText || "").trim().length : -1)
+                + " wrapper=" + (wrapperStyle ? wrapperStyle.display + "/" + wrapperStyle.visibility + "/" + wrapperStyle.opacity : "none"));
+        } catch (error) { }
+    }
+
+    let blankTicks = 0;
+    let pendingSince = 0;
+
+    function frameLooksBlank(target) {
+        try {
+            const doc = target.contentDocument;
+            if (!doc || !doc.body) return true;
+            if (doc.readyState === "loading") return false;
+            const text = String(doc.body.innerText || "").trim();
+            return !text && !doc.body.querySelector("img, canvas, svg, video, input, button, select, textarea");
+        } catch (error) {
+            return false;
+        }
+    }
+
+    // Safety net: the module layer must never sit on screen empty or stuck loading.
+    function guardFrameHealth() {
+        if (pendingFrameSrc) {
+            if (!pendingSince) pendingSince = Date.now();
+            else if (Date.now() - pendingSince > 10000) {
+                pendingSince = 0;
+                const target = incomingFrame || frame;
+                if (!isBlankFrame(target) && !frameLooksBlank(target)) {
+                    uaiTrace("load watchdog: forcing frame visible");
+                    pendingFrameSrc = "";
+                    if (target === incomingFrame) commitIncomingFrame();
+                    else activateLoadedFrame();
+                } else if (frameLayer.classList.contains("is-open") || incomingFrame) {
+                    uaiTrace("load watchdog: frame never loaded, restoring Home");
+                    showHomePreservingCall();
+                } else {
+                    pendingFrameSrc = "";
+                    resetModuleFrame();
+                }
+            }
+            blankTicks = 0;
+            return;
+        }
+        pendingSince = 0;
+        if (!frameLayer.classList.contains("is-open") || incomingFrame) { blankTicks = 0; return; }
+        if (isBlankFrame(frame) || frameLooksBlank(frame)) {
+            blankTicks += 1;
+            if (blankTicks >= 3) {
+                blankTicks = 0;
+                uaiTrace("blank frame watchdog: restoring Home");
+                showHomePreservingCall();
+            }
+            return;
+        }
+        blankTicks = 0;
+        if (frame.style.visibility === "hidden") frame.style.visibility = "visible";
+        const box = frame.getBoundingClientRect();
+        const layerBox = frameLayer.getBoundingClientRect();
+        const offScreen = Math.abs(box.top - layerBox.top) > 2 || Math.abs(box.left - layerBox.left) > 2;
+        if (offScreen || box.width < 80 || box.height < 80) {
+            uaiTrace("frame has no usable size, filling the layer", Math.round(box.width) + "x" + Math.round(box.height));
+            fillLayer(frame);
+        }
+        if (window.getComputedStyle(frame).opacity === "0" && !frame.style.transition) frame.style.opacity = "1";
+    }
+
     function closeFrame() {
+        uaiTrace("closeFrame", "", true);
         frameLayer.classList.remove("is-open");
         frameLayer.setAttribute("aria-hidden", "true");
         resetModuleFrame();
@@ -964,6 +1560,7 @@
     }
 
     function showChat() {
+        uaiTrace("showChat", "", true);
         if (frameLayer.classList.contains("is-open")) {
             closeFrame();
             return;
@@ -981,6 +1578,8 @@
     }
 
     function showHomePreservingCall() {
+        uaiTrace("showHomePreservingCall", "", true);
+        document.documentElement.removeAttribute("data-autostart");
         frameLayer.classList.remove("is-open");
         frameLayer.setAttribute("aria-hidden", "true");
         resetModuleFrame();
@@ -1038,16 +1637,28 @@
         try {
             if (frameLayer.classList.contains("is-open") && frame.contentDocument) documents.push(frame.contentDocument);
         } catch (error) {
-            console.info("Module frame is not accessible:", error && error.message ? error.message : error);
+            /*            console.info("Module frame is not accessible:", error && error.message ? error.message : error);*/
         }
         documents.forEach(function (doc) {
-            const popup = doc.getElementById("requestSuccessScreen");
             const view = doc.defaultView;
-            if (!popup || !view || !popup.getClientRects().length) return;
-            const style = view.getComputedStyle(popup);
-            if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0
-                || style.pointerEvents === "none") return;
-            found.push(popup);
+            if (!view) return;
+            // While the call locks the screen every element has pointer-events:none,
+            // so that style can no longer be used to tell a hidden popup from a visible one.
+            const locked = doc.documentElement.classList.contains(LOCK_HTML_CLASS);
+            const candidates = [];
+            const byId = doc.getElementById("requestSuccessScreen");
+            if (byId) candidates.push(byId);
+            Array.prototype.forEach.call(doc.querySelectorAll(".success-track-btn"), function (button) {
+                const box = button.closest("#requestSuccessScreen, .modal-overlay, .rs-modal-overlay") || button.parentElement;
+                if (box && candidates.indexOf(box) === -1) candidates.push(box);
+            });
+            candidates.forEach(function (popup) {
+                if (!popup.getClientRects().length) return;
+                const style = view.getComputedStyle(popup);
+                if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0
+                    || (!locked && style.pointerEvents === "none")) return;
+                found.push(popup);
+            });
         });
         return found;
     }
@@ -1069,17 +1680,41 @@
     function watchSuccessPopups() {
         if (!isCallActive()) return;
         successPopups().forEach(function (popup) {
+            const requestId = requestIdFromPopup(popup);
+            if (requestId && popup.__uaiRid !== requestId) {
+                popup.__uaiRid = requestId;
+                popup.__uaiTrackTried = false;
+                popup.__uaiTrackAt = 0;
+                popup.__uaiClosedAt = 0;
+                successPopupSeen.delete(popup);
+            }
+            // A popup we just closed must never restart the Tracking redirect.
+            if (popup.__uaiClosedAt && Date.now() - popup.__uaiClosedAt < 5000) return;
+
             const seenAt = successPopupSeen.get(popup);
             if (!seenAt) {
                 successPopupSeen.set(popup, Date.now());
+                popup.__uaiTrackTried = false;
                 const path = String(popup.ownerDocument.defaultView.location.pathname || "");
                 markSubmission(/\/fooddining(\/|$)/i.test(path)
                     ? "food"
                     : /\/mydailycare(\/|$)/i.test(path) ? "video" : "request");
                 return;
             }
-            if (Date.now() - seenAt < SUCCESS_POPUP_MS) return;
+
+            const age = Date.now() - seenAt;
+            if (!popup.__uaiTrackTried) {
+                if (age < TRACK_DELAY_MS) return;
+                popup.__uaiTrackTried = true;
+                if (openTrackingFromPopup(popup)) {
+                    sendCurrentPageContext(false);
+                    notifyTestContextChanged();
+                    return;
+                }
+            }
+            if (age < SUCCESS_POPUP_MS) return;
             successPopupSeen.delete(popup);
+            popup.__uaiClosedAt = Date.now();
             closeSuccessPopup(popup);
             sendCurrentPageContext(false);
             notifyTestContextChanged();
@@ -1089,7 +1724,7 @@
     function mustWaitForSuccessPopup(action) {
         if (isVideoAction(action)) return false;
         const name = action.action;
-        const leavesPage = name === "navigate" || name.indexOf("food.") === 0 || name.indexOf("request.") === 0
+        const leavesPage = name === "navigate" || name === "department.intent" || name.indexOf("food.") === 0 || name.indexOf("request.") === 0
             || name === "ui.click" && !POPUP_CONTROL_REGEX.test(String(action.label || "").trim());
         return leavesPage && isCallActive() && successPopups().length > 0;
     }
@@ -1198,6 +1833,7 @@
     function loadFrameUrl(targetUrl, target, action) {
         clearPendingNavigation(false, null, "Replaced by a newer navigation.");
         const wasOpen = frameLayer.classList.contains("is-open");
+        uaiTrace("load frame", targetUrl.pathname + " (" + (wasOpen ? "cross-fade" : "first load") + ")", true);
         latestFrameContext = null;
         lastSentContext = "";
         activeTarget = target;
@@ -1207,6 +1843,7 @@
         if (wasOpen) {
             if (!incomingFrame) incomingFrame = spareFrame;
             targetFrame = incomingFrame;
+            copyFrameLayout(frame, targetFrame);
             targetFrame.style.visibility = "hidden";
         } else {
             incomingFrame = null;
@@ -1517,6 +2154,10 @@
     }
 
     function handleAction(action) {
+        if (action && typeof action === "object" && Array.isArray(action.intents)) {
+            handleIntents(action);
+            return;
+        }
         if (!action || typeof action !== "object" || typeof action.action !== "string") return;
         if (isDuplicateRequest(action)) return;
         runAction(action);
@@ -1608,6 +2249,11 @@
             return;
         }
 
+        if (action.action === "department.intent") {
+            runDepartmentAction(action);
+            return;
+        }
+
         if (action.action === "request.options" || action.action === "request.create") {
             const requestTargets = {
                 room_comfort: "room_comfort",
@@ -1616,6 +2262,10 @@
             };
             const target = requestTargets[action.module] || (resolveRoute(action.module) ? action.module : null);
             if (!target) {
+                if (action.department || action.module) {
+                    runDepartmentAction(action);
+                    return;
+                }
                 reportResult(action, false, null, "Request module is not supported on this page.");
                 return;
             }
@@ -1664,14 +2314,23 @@
     }
 
     function activateLoadedFrame() {
+        uaiTrace("frame visible", currentFramePath());
         pendingFrameSrc = "";
         frameReady = true;
         frame.style.visibility = "visible";
 
         if (isRealCallActive() && callPresentation !== "minimized") setCallPresentation("minimized");
 
+        const firstShow = !frameLayer.classList.contains("is-open");
         frameLayer.classList.add("is-open");
         frameLayer.setAttribute("aria-hidden", "false");
+        if (firstShow) {
+            frame.style.transition = "none";
+            frame.style.opacity = "0";
+            void frame.offsetWidth;
+            frame.style.transition = "opacity .28s ease";
+            frame.style.opacity = "1";
+        }
 
         while (pendingActions.length) {
             frame.contentWindow.postMessage({
@@ -1688,10 +2347,12 @@
         }
         updateFloatingBar();
         notifyTestContextChanged();
+        setTimeout(function () { traceFrameBox("frame box"); }, 450);
     }
 
     function commitIncomingFrame() {
         if (!incomingFrame) return;
+        uaiTrace("commit incoming frame", (function () { try { return incomingFrame.contentWindow.location.pathname; } catch (e) { return "?"; } })());
         clearTimeout(incomingTimer);
         const previous = frame;
         frame = incomingFrame;
@@ -1699,21 +2360,50 @@
         spareFrame = previous;
         frame.style.zIndex = "2";
         previous.style.zIndex = "1";
+        frame.style.transition = "none";
+        frame.style.opacity = "0";
+        void frame.offsetWidth;
+        frame.style.transition = "opacity .28s ease";
+        frame.style.opacity = "1";
+        try { applyLockToDocument(frame.contentDocument, isCallLocked()); } catch (error) { }
         activateLoadedFrame();
         setTimeout(function () {
             if (previous === frame) return;
             previous.style.visibility = "hidden";
             if (previous.getAttribute("src") !== "about:blank") previous.src = "about:blank";
-        }, 250);
+        }, 320);
+    }
+
+    let frameDetailObserver = null;
+    function watchFrameDetails(target) {
+        try {
+            if (frameDetailObserver) frameDetailObserver.disconnect();
+            const doc = target && target.contentDocument;
+            if (!doc || !doc.body) return;
+            let timer = null;
+            frameDetailObserver = new MutationObserver(function () {
+                clearTimeout(timer);
+                timer = setTimeout(function () { sendCurrentPageContext(false); }, 300);
+            });
+            frameDetailObserver.observe(doc.body, { childList: true, subtree: true, characterData: true });
+        } catch (e) { }
     }
 
     function onFrameLoad(target) {
         if (isBlankFrame(target)) return;
+        if (target === frame) watchFrameDetails(target);
+        uaiTrace("frame loaded", (function () { try { return target.contentWindow.location.pathname; } catch (e) { return "?"; } })() + (target === incomingFrame ? " (incoming)" : ""));
 
         var actual = "";
         try { actual = target.contentWindow.location.pathname + target.contentWindow.location.search; }
         catch (error) { actual = ""; }
-        if (pendingFrameSrc && actual && actual !== pendingFrameSrc) return;
+        if (pendingFrameSrc && actual) {
+            const want = pendingFrameSrc.split("?")[0].toLowerCase();
+            const got = actual.split("?")[0].toLowerCase();
+            if (want !== got && got.indexOf(want) !== 0 && want.indexOf(got) !== 0) return;
+        }
+
+        try { applyLockToDocument(target.contentDocument, isCallLocked()); } catch (error) { }
 
         if (target === incomingFrame) {
             clearTimeout(incomingTimer);
@@ -1727,6 +2417,7 @@
 
     function onFrameError(target) {
         if (isBlankFrame(target)) return;
+        uaiTrace("frame load error");
         if (target === incomingFrame) {
             commitIncomingFrame();
             return;
@@ -1791,6 +2482,10 @@
             showChat();
         } else if (event.data.type === "unified_ai_show_home") {
             showHomePreservingCall();
+        } else if (event.data.type === "unified_ai_open_url") {
+            if (!openAppUrl(String(event.data.url || ""), null)) {
+                console.warn("Frame asked to open an invalid same-site route:", event.data.url);
+            }
         }
     });
 
@@ -2108,6 +2803,9 @@
         showChat: showChat,
         minimizeCall: minimizeCall,
         handleAction: handleAction,
+        handleIntents: handleIntents,
+        resolveDepartment: resolveDepartment,
+        knownDepartments: knownDepartments,
         getCurrentContext: currentPageContext,
         openVideoPopup: function (detail) {
             const payload = Object.assign({
@@ -2165,6 +2863,7 @@
             callWasConnected = false;
             pendingSubmissions.clear();
             if (window.UnifiedAfterCall) window.UnifiedAfterCall.start(afterCallIds());
+            harvestHomeNav(true);
             noteFeedbackContext();
         }
         if (!live && callWasLive) {
@@ -2215,11 +2914,18 @@
     callWasLive = isRealCallActive();
     callWasConnected = document.body.getAttribute("data-state") === "connected";
     if (callWasLive && window.UnifiedAfterCall) window.UnifiedAfterCall.start(afterCallIds());
+    if (callWasLive) harvestHomeNav(true);
     window.addEventListener("pageshow", function (event) {
         if (event.persisted) leavingCallScreen = false;
     });
     updateFloatingBar();
+    setInterval(function () {
+        if (!isCallLocked()) return;
+        markScrollContainers(document);
+        frameDocuments().forEach(markScrollContainers);
+    }, LOCK_SCAN_MS);
     setInterval(watchSuccessPopups, SUCCESS_POPUP_POLL_MS);
+    setInterval(guardFrameHealth, 1000);
     setInterval(pollVideoDuringCall, VIDEO_POLL_MS);
     setInterval(pollAfterCallData, AFTER_CALL_POLL_MS);
 
