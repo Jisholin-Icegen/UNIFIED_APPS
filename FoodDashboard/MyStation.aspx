@@ -44,14 +44,45 @@
 
 
             $(document).ready(function () {
+                var today = new Date();
+                var yyyy = today.getFullYear();
+                var mm = String(today.getMonth() + 1).padStart(2, '0');
+                var dd = String(today.getDate()).padStart(2, '0');
+                $('#txtMealOrderDate').val(yyyy + '-' + mm + '-' + dd);
                 InitChangePassword();
-                LoadMyStation();
+                LoadSessionDropdown(function () {
+                    LoadMyStation();
+                });
+                StartAutoRefresh();
                 $(document).on('click', '.tab-btn', function () {
                     $('.tab-btn').removeClass('active');
                     $(this).addClass('active');
                     currentTab = $(this).data('tab');
-                    renderDashboard();
+
+                    if (currentTab === 'chefboard') {
+                        OpenChefCookingBoard();
+                    } else {
+                        CloseChefCookingBoard();
+                        LoadMyStation();
+                    }
                 });
+
+                $('#ddlPreorderFilter').on('change', function () {
+                    currentTab = $(this).val();
+                    $('.tab-btn').removeClass('active');
+                    $('.tab-btn[data-tab="' + currentTab + '"]').addClass('active');
+                    LoadMyStation();
+                });
+
+                $('#ddlSessionFilter').on('change', function () {
+                    currentSessionFilter = $(this).val();
+                    LoadMyStation();
+                });
+
+                $('#txtMealOrderDate').on('change', function () {
+                    LoadMyStation();
+                });
+
                 $(document).on('click', '.status-filter', function () {
                     $('.status-filter').removeClass('active');
                     $(this).addClass('active');
@@ -503,7 +534,7 @@
                                 </div>
                                 <button type="button" class="btn-clear-filter" onclick="resetStatusFilter()">Clear</button>
                             </div>
-                            <div class="filter-tabs-wrapper mb-4 px-3">
+                            <div class="filter-tabs-wrapper mb-4 px-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
                                 <div class="filter-tabs-container">
                                     <button type="button" class="tab-btn active" data-tab="all">
                                         All <span class="tab-count">(<span id="count-tab-all">0</span>)</span>
@@ -514,11 +545,28 @@
                                     <button type="button" class="tab-btn pre-tab" data-tab="preorder">
                                         <i class="far fa-calendar-alt me-1"></i>Pre-orders <span class="tab-count">(<span id="count-tab-preorder">0</span>)</span>
                                     </button>
+
+                                    <button type="button" class="tab-btn chef-tab" data-tab="chefboard">
+                                        <i class="fas fa-fire-burner me-1"></i>Chef Cooking Board
+                                    </button>
+                                </div>
+
+                                <div id="topRightFilters" class="d-flex flex-wrap align-items-center gap-2 ms-md-4">
+                                    <div id="mealOrderDatePill" class="meal-date-pill">
+                                        <input type="date" id="txtMealOrderDate" class="meal-date-input" title="Meal Order Date" />
+                                        <i class="far fa-calendar meal-date-icon" onclick="OpenMealOrderDatePicker(event)"></i>
+                                    </div>
+
+                                    <select id="ddlSessionFilter" class="form-select rounded-pill shadow-sm fw-semibold text-dark"
+                                        style="width: auto; min-width: 155px; height: 38px; font-size: 13px; border-color: #e2e8f0; cursor: pointer;">
+                                        <option value="all">Select Session</option>
+                                    </select>
+
                                 </div>
                             </div>
 
                             <div id="orders-wrapper"></div>
-
+                            <div id="chef-board-wrapper" class="d-none"></div>
                             <div id="empty-state" class="d-none">
                                 <div class="empty-container">
                                     <div class="empty-icon-wrap mb-3">
@@ -605,44 +653,44 @@
                     </div>
 
                     <div class="modal fade" id="denyFoodModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 15px 50px rgba(0,0,0,0.2); overflow: hidden;">
-            <div class="modal-header" style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border-bottom: none; padding: 20px 24px;">
-                <div class="d-flex align-items-center gap-3">
-                    <div style="width: 40px; height: 40px; border-radius: 10px; background: #ef4444; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.3);">
-                        <i class="fas fa-ban"></i>
-                    </div>
-                    <div>
-                        <h5 class="modal-title" style="font-weight: 800; color: #1e293b; font-size: 18px; margin: 0;">Deny Food Item</h5>
-                        <p style="margin: 0; font-size: 12px; color: #64748b; font-weight: 500;">Provide a reason for denial</p>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="background: none; border: none; font-size: 1.2rem; color: #94a3b8; cursor: pointer;">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="modal-body" style="padding: 24px; background: #ffffff;">
-                <input type="hidden" id="hdnDenyRowId" />
-                
-                <div class="mb-3">
-                    <label class="form-label" style="font-weight: 700; color: #334155; font-size: 13px; margin-bottom: 8px;">Item to Deny</label>
-                    <input type="text" id="txtDenyItemName" class="form-control" readonly style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 12px; font-weight: 600; background-color: #f8fafc;" />
-                </div>
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 15px 50px rgba(0,0,0,0.2); overflow: hidden;">
+                                <div class="modal-header" style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border-bottom: none; padding: 20px 24px;">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div style="width: 40px; height: 40px; border-radius: 10px; background: #ef4444; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.3);">
+                                            <i class="fas fa-ban"></i>
+                                        </div>
+                                        <div>
+                                            <h5 class="modal-title" style="font-weight: 800; color: #1e293b; font-size: 18px; margin: 0;">Deny Food Item</h5>
+                                            <p style="margin: 0; font-size: 12px; color: #64748b; font-weight: 500;">Provide a reason for denial</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="background: none; border: none; font-size: 1.2rem; color: #94a3b8; cursor: pointer;">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                                <div class="modal-body" style="padding: 24px; background: #ffffff;">
+                                    <input type="hidden" id="hdnDenyRowId" />
 
-                <div class="mb-1">
-                    <label class="form-label" style="font-weight: 700; color: #334155; font-size: 13px; margin-bottom: 8px;">Reason for Denial <span class="text-danger">*</span></label>
-                    <textarea id="txtDenyReason" class="form-control" rows="3" maxlength="500" placeholder="e.g., Out of stock, Allergy risk..." style="border-radius: 10px; border: 1.5px solid #cbd5e1; resize: none; padding: 12px; font-size: 14px; background-color: #f8fafc;"></textarea>
-                </div>
-            </div>
-            <div class="modal-footer" style="border-top: 1px solid #f1f5f9; padding: 16px 24px; background: #f8fafc;">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="font-weight: 700; color: #64748b; border-radius: 10px; padding: 10px 20px; border: 1px solid #e2e8f0;">Cancel</button>
-                <button type="button" class="btn btn-danger" id="btnSubmitDeny" onclick="SubmitDenyFood()" style="font-weight: 700; border-radius: 10px; padding: 10px 24px; background: #ef4444; border: none; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);">
-                    <i class="fas fa-check me-1"></i>Confirm Denial
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
+                                    <div class="mb-3">
+                                        <label class="form-label" style="font-weight: 700; color: #334155; font-size: 13px; margin-bottom: 8px;">Item to Deny</label>
+                                        <input type="text" id="txtDenyItemName" class="form-control" readonly style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 12px; font-weight: 600; background-color: #f8fafc;" />
+                                    </div>
+
+                                    <div class="mb-1">
+                                        <label class="form-label" style="font-weight: 700; color: #334155; font-size: 13px; margin-bottom: 8px;">Reason for Denial <span class="text-danger">*</span></label>
+                                        <textarea id="txtDenyReason" class="form-control" rows="3" maxlength="500" placeholder="e.g., Out of stock, Allergy risk..." style="border-radius: 10px; border: 1.5px solid #cbd5e1; resize: none; padding: 12px; font-size: 14px; background-color: #f8fafc;"></textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer" style="border-top: 1px solid #f1f5f9; padding: 16px 24px; background: #f8fafc;">
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="font-weight: 700; color: #64748b; border-radius: 10px; padding: 10px 20px; border: 1px solid #e2e8f0;">Cancel</button>
+                                    <button type="button" class="btn btn-danger" id="btnSubmitDeny" onclick="SubmitDenyFood()" style="font-weight: 700; border-radius: 10px; padding: 10px 24px; background: #ef4444; border: none; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);">
+                                        <i class="fas fa-check me-1"></i>Confirm Denial
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
                     <div class="modal fade" id="altFoodModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
@@ -675,7 +723,6 @@
                                             <i class="fas fa-arrow-right-arrow-left text-muted me-1"></i>Select Item to Change <span class="text-danger">*</span>
                                         </label>
                                         <select id="ddlAltCurrentItem" class="form-select" style="border-radius: 10px; border: 1.5px solid #cbd5e1; padding: 12px; font-weight: 600; color: #1e293b; background-color: #f8fafc; cursor: pointer;" onchange="OnAltItemSelected()">
-
                                         </select>
                                     </div>
 

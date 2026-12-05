@@ -182,7 +182,7 @@ public class DataAccess
         }
         return dt;
     }
-    public static DataTable GetMyStationOrders()
+    public static DataTable GetMyStationOrders(string orderDate, string session)
     {
         DataTable dt = new DataTable();
         string connString = Tenant.ConnectionString;
@@ -193,6 +193,8 @@ public class DataAccess
             {
                 SqlCommand cmd = new SqlCommand("SP_GET_MY_STATION_ORDERS", Con);
                 cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@ORDERDATE", orderDate);
+                cmd.Parameters.AddWithValue("@SESSION", session);
                 SqlDataAdapter da = new SqlDataAdapter(cmd);
                 da.Fill(dt);
             }
@@ -208,6 +210,103 @@ public class DataAccess
         }
         return dt;
     }
+
+    public static DataTable GetChefCookingOrders(string orderDate, string session)
+    {
+        DataTable dt = new DataTable();
+        string connString = Tenant.ConnectionString;
+
+        using (SqlConnection Con = new SqlConnection(connString))
+        {
+            try
+            {
+                SqlCommand cmd = new SqlCommand("SP_GETCHEFCOOKINGBOARD", Con);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@ORDERDATE", orderDate);
+                cmd.Parameters.AddWithValue("@SESSION", session);
+                SqlDataAdapter da = new SqlDataAdapter(cmd);
+                da.Fill(dt);
+            }
+            catch (Exception ex)
+            {
+                InsertError(ex.Message, "SP_GET_MY_STATION_ORDERS");
+                dt = new DataTable();
+            }
+            finally
+            {
+                if (Con.State == ConnectionState.Open) { Con.Close(); }
+            }
+        }
+        return dt;
+    }
+
+    public static DataTable GetProductionPlanningSummary()
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_PRODUCTIONPLANNINGSUMMARY", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_PRODUCTIONPLANNINGSUMMARY");
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+        return dt;
+    }
+    public static DataTable GetPullThaw()
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_GETPULLTHAW", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_GETPULLTHAW");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open) Con.Close();
+        }
+        return dt;
+    }
+
+    public static DataTable GetTrayVerificationList()
+    {
+        DataTable dt = new DataTable();
+        using (SqlConnection Con = new SqlConnection(Tenant.ConnectionString))
+        {
+            try
+            {
+                SqlCommand cmd = new SqlCommand("SP_TRAYVERIFICATION", Con);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@Process", "GETTRAYVERIFICATIONLIST");
+                SqlDataAdapter da = new SqlDataAdapter(cmd);
+                da.Fill(dt);
+            }
+            catch (Exception ex)
+            {
+                InsertError(ex.Message, "SP_TRAYVERIFICATION_GETTRAYVERIFICATIONLIST");
+                dt = new DataTable();
+            }
+        }
+        return dt;
+    }
+
     public static DataTable GetFeedbackforQuality()
     {
         DataTable dt = new DataTable();
@@ -1647,7 +1746,59 @@ public class DataAccess
         return dt;
     }
 
-    public static DataTable InsertUpdatePatientDietAssignment(string PatientName, string RoomNumber, string CountryId, string Bed, string Ward, string Doctor, string Age, string Gender, string DietType, string Allergies, string MedicalNotes, string DietaryNotes, string IsIsolation, string IsolationReason, string IsActive, string Action, string ID, string IsUrgentDiet)
+    public static DataTable ManageHospitalTenant(string action, string hospitalId, string isActive)
+    {
+        DataTable dt = new DataTable();
+        string connString = Tenant.ConnectionString;
+        using (SqlConnection Con = new SqlConnection(connString))
+        {
+            try
+            {
+                SqlCommand cmd = new SqlCommand("GET_HOSPITAL_TENANT", Con);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@PROCESS", action);
+                cmd.Parameters.AddWithValue("@HospitalId", hospitalId == null ? (object)DBNull.Value : hospitalId);
+                cmd.Parameters.AddWithValue("@IsActive", isActive == null ? (object)DBNull.Value : isActive);
+                SqlDataAdapter da = new SqlDataAdapter(cmd);
+                da.Fill(dt);
+            }
+            catch (Exception ex)
+            {
+                InsertError(ex.Message, "GET_HOSPITAL_TENANT");
+                dt = new DataTable();
+            }
+            finally
+            {
+                if (Con.State == ConnectionState.Open) { Con.Close(); }
+            }
+        }
+
+        return dt;
+    }
+
+    public static DataTable InsertUpdatePatientDietAssignment(
+            string PatientName,
+            string Mrn,
+            string PassportNo,
+            string Dob,
+            string RoomNumber,
+            string CountryId,
+            string Bed,
+            string Ward,
+            string Doctor,
+            string Age,
+            string Gender,
+            string DietType,
+            string Allergies,
+            string MedicalNotes,
+            string DietaryNotes,
+            string IsIsolation,
+            string IsolationReason,
+            string IsUrgentDiet,
+            string IsActive,
+            string IsDischarged,
+            string Action,
+            string ID)
     {
         DataTable dt = new DataTable();
 
@@ -1659,24 +1810,28 @@ public class DataAccess
         {
             SqlCommand cmd = new SqlCommand("SP_PATIENTDIETASSIGNMENT_INSERTUPDATE", Con);
 
-            cmd.Parameters.AddWithValue("@PATIENTNAME", PatientName);
-            cmd.Parameters.AddWithValue("@ROOMNO", RoomNumber);
-            cmd.Parameters.AddWithValue("@COUNTRYID", CountryId);
-            cmd.Parameters.AddWithValue("@BED", Bed);
-            cmd.Parameters.AddWithValue("@WARD", Ward);
-            cmd.Parameters.AddWithValue("@DOCTORNAME", Doctor);
-            cmd.Parameters.AddWithValue("@AGE", Age);
-            cmd.Parameters.AddWithValue("@GENDER", Gender);
-            cmd.Parameters.AddWithValue("@DIETTYPE", DietType);
-            cmd.Parameters.AddWithValue("@ALLERGIES", Allergies);
-            cmd.Parameters.AddWithValue("@MEDICALNOTES", MedicalNotes);
-            cmd.Parameters.AddWithValue("@DIETARYNOTES", DietaryNotes);
-            cmd.Parameters.AddWithValue("@ISISOLATION", IsIsolation);
-            cmd.Parameters.AddWithValue("@ISOLATIONREASON", IsolationReason);
-            cmd.Parameters.AddWithValue("@ISACTIVE", IsActive);
-            cmd.Parameters.AddWithValue("@ACTION", Action);
-            cmd.Parameters.AddWithValue("@ID", ID);
+            cmd.Parameters.AddWithValue("@PATIENTNAME", PatientName ?? "");
+            cmd.Parameters.AddWithValue("@MRN", Mrn ?? "");
+            cmd.Parameters.AddWithValue("@PASSPORTNO", PassportNo ?? "");
+            cmd.Parameters.AddWithValue("@DOB", Dob ?? "");
+            cmd.Parameters.AddWithValue("@ROOMNO", RoomNumber ?? "");
+            cmd.Parameters.AddWithValue("@COUNTRYID", CountryId ?? "");
+            cmd.Parameters.AddWithValue("@BED", Bed ?? "");
+            cmd.Parameters.AddWithValue("@WARD", Ward ?? "");
+            cmd.Parameters.AddWithValue("@DOCTORNAME", Doctor ?? "");
+            cmd.Parameters.AddWithValue("@AGE", Age ?? "");
+            cmd.Parameters.AddWithValue("@GENDER", Gender ?? "");
+            cmd.Parameters.AddWithValue("@DIETTYPE", DietType ?? "");
+            cmd.Parameters.AddWithValue("@ALLERGIES", Allergies ?? "");
+            cmd.Parameters.AddWithValue("@MEDICALNOTES", MedicalNotes ?? "");
+            cmd.Parameters.AddWithValue("@DIETARYNOTES", DietaryNotes ?? "");
+            cmd.Parameters.AddWithValue("@ISISOLATION", IsIsolation ?? "0");
+            cmd.Parameters.AddWithValue("@ISOLATIONREASON", IsolationReason ?? "");
             cmd.Parameters.AddWithValue("@ISURGENTDIET", string.IsNullOrEmpty(IsUrgentDiet) ? "0" : IsUrgentDiet);
+            cmd.Parameters.AddWithValue("@ISACTIVE", IsActive ?? "1");
+            cmd.Parameters.AddWithValue("@ISDISCHARGED", IsDischarged ?? "0");
+            cmd.Parameters.AddWithValue("@ACTION", Action ?? "INSERT");
+            cmd.Parameters.AddWithValue("@ID", ID ?? "");
 
             cmd.CommandType = CommandType.StoredProcedure;
 
@@ -1689,7 +1844,7 @@ public class DataAccess
         }
         catch (Exception ex)
         {
-            InsertError(ex.Message, "SP_INSERTUPDATEPATIENTDIETASSIGNMENT");
+            InsertError(ex.Message, "SP_PATIENTDIETASSIGNMENT_INSERTUPDATE");
             dt = new DataTable();
         }
         finally
@@ -1701,6 +1856,37 @@ public class DataAccess
         return dt;
     }
 
+    public static DataTable AllergyMaster(string action, string allergyCode, string allergyName, string searchText, string showInactive)
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_ALLERGY_MASTER", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Process", "ALLERGYMASTER");
+            cmd.Parameters.AddWithValue("@Action", action ?? "GETLIST");
+            cmd.Parameters.AddWithValue("@AllergyCode", allergyCode ?? "");
+            cmd.Parameters.AddWithValue("@AllergyName", allergyName ?? "");
+            cmd.Parameters.AddWithValue("@SearchText", searchText ?? "");
+            cmd.Parameters.AddWithValue("@ShowInactive", showInactive ?? "0");
+
+            SqlDataAdapter adpt = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            adpt.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_ALLERGY_MASTER");
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+        return dt;
+    }
 
     public static DataTable GetPatientDietAssignment(string PatientName, string Ward, string Doctor, string DietType, string Status)
     {
@@ -7962,6 +8148,74 @@ public class DataAccess
         return ds;
     }
 
+    public static DataTable MenuOrderList(
+        string process,
+        string orderId = "",
+        string roomNo = "",
+        string ward = "",
+        string serving = "",
+        string items = "",
+        string userId = "0",
+        string patientId = "0",
+        string mealType = "",
+        string reason = "",
+        string isPreorder = "0",
+        string orderDate = "",
+        string orderType = "patient",
+        string menuName = "",
+        string menuDesc = "")
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+
+        try
+        {
+            SqlCommand cmd = new SqlCommand("MenuOrderList", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+
+            int parsedUserId = 0;
+            int.TryParse(userId, out parsedUserId);
+
+            int parsedPatientId = 0;
+            int.TryParse(patientId, out parsedPatientId);
+
+            bool parsedIsPreorder = !string.IsNullOrWhiteSpace(isPreorder) &&
+                (isPreorder.Trim() == "1" || isPreorder.Trim().Equals("true", StringComparison.OrdinalIgnoreCase));
+
+            cmd.Parameters.AddWithValue("@Process", process ?? "GETORDERS_MOL");
+            cmd.Parameters.AddWithValue("@OrderID", string.IsNullOrWhiteSpace(orderId) ? (object)DBNull.Value : orderId.Trim());
+            cmd.Parameters.AddWithValue("@RoomNo", string.IsNullOrWhiteSpace(roomNo) ? (object)DBNull.Value : roomNo.Trim());
+            cmd.Parameters.AddWithValue("@Ward", string.IsNullOrWhiteSpace(ward) ? (object)DBNull.Value : ward.Trim());
+            cmd.Parameters.AddWithValue("@Serving", string.IsNullOrWhiteSpace(serving) ? (object)DBNull.Value : serving.Trim());
+            cmd.Parameters.AddWithValue("@Items", string.IsNullOrWhiteSpace(items) ? (object)DBNull.Value : items.Trim());
+            cmd.Parameters.AddWithValue("@UserID", parsedUserId);
+            cmd.Parameters.AddWithValue("@PatientID", parsedPatientId);
+            cmd.Parameters.AddWithValue("@MealType", string.IsNullOrWhiteSpace(mealType) ? (object)DBNull.Value : mealType.Trim());
+            cmd.Parameters.AddWithValue("@Reason", string.IsNullOrWhiteSpace(reason) ? (object)DBNull.Value : reason.Trim());
+            cmd.Parameters.AddWithValue("@IsPreorder", parsedIsPreorder);
+            cmd.Parameters.AddWithValue("@OrderDate", string.IsNullOrWhiteSpace(orderDate) ? (object)DBNull.Value : orderDate.Trim());
+            cmd.Parameters.AddWithValue("@OrderType", string.IsNullOrWhiteSpace(orderType) ? "patient" : orderType.Trim());
+            cmd.Parameters.AddWithValue("@MenuName", string.IsNullOrWhiteSpace(menuName) ? (object)DBNull.Value : menuName.Trim());
+            cmd.Parameters.AddWithValue("@MenuDesc", string.IsNullOrWhiteSpace(menuDesc) ? (object)DBNull.Value : menuDesc.Trim());
+
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "MenuOrderList");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+
+        return dt;
+    }
     public static DataSet Departmentmaster(string ProcedureName, string Dept, string Is24Hrs, string ID, string process)
     {
         DataSet ds = new DataSet();

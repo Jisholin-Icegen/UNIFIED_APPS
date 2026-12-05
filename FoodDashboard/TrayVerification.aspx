@@ -4,7 +4,7 @@
 <html lang="en">
 
 <head>
-    <title>ServingMaster | DIAL50</title>
+    <title>TrayVerification | DIAL50</title>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Favicon -->
@@ -24,15 +24,15 @@
     <telerik:RadCodeBlock ID="RadCodeBlock" runat="server">
         <script type="text/javascript">
             var dataSet = [], hurl = '<%=ConfigurationManager.AppSettings["HTTP"].ToString() %>' + '://' + '<%=ConfigurationManager.AppSettings["EPEServer"].ToString() %>' + ':' + '<%=ConfigurationManager.AppSettings["AppPort"].ToString() %>' + "/FoodDashboard/",
-                urlPageValidation =  '<%=ConfigurationManager.AppSettings["HTTP"].ToString() %>' + '://' +'<%=ConfigurationManager.AppSettings["EPEServer"].ToString() %>' + ':' + '<%=ConfigurationManager.AppSettings["AppPort"].ToString() %>' + "/MasterPage/Service/Service.aspx?",
+                urlPageValidation = '<%=ConfigurationManager.AppSettings["HTTP"].ToString() %>' + '://' + '<%=ConfigurationManager.AppSettings["EPEServer"].ToString() %>' + ':' + '<%=ConfigurationManager.AppSettings["AppPort"].ToString() %>' + "/MasterPage/Service/Service.aspx?",
                 CryptoKey = '<%=ConfigurationManager.AppSettings["CryptoKey"].ToString() %>',
                 CryptoPwd = '<%=ConfigurationManager.AppSettings["CryptoIV"].ToString() %>',
                 ConProtocol = '<%=ConfigurationManager.AppSettings["HTTP"].ToString() %>';
 
             $(document).ready(function () {
-             
                 InitChangePassword();
-               
+                LoadTrayVerificationList();
+                InitTvNotifications(); 
             });
         </script>
     </telerik:RadCodeBlock>
@@ -243,32 +243,74 @@
                     </div>
 
                     <!-- Right Panel -->
-                    <div class="screen-right-panel">
-                    
+                    <div class="screen-right-panel tv-right-panel">
+                        <div class="tv-topbar">
+                            <div class="notification-wrapper">
 
+                                <div class="tv-user-chip">
+                                    <div class="tv-user-info">
+                                        <span class="tv-user-name" id="spndepNursname"></span>
+                                        <span class="tv-user-role" id="spnUserTypeLabel"></span>
+                                    </div>
 
-                        <div class="notification-wrapper">
-                            <div class="notification-dropdown" id="notificationDropdown">
-                                <div class="notification-header">
-                                    <h6>Notifications</h6>
-                                    <button class="mark-all-read" id="markAllRead">
-                                        <img src="../images/check-double-icon.png" alt="Mark all as read" class="check-icon" />
-                                        Mark all as read
-                                    </button>
+                                    <div class="tv-chip-divider"></div>
+
+                                    <div class="notification-bell" id="notificationBell" title="Notifications">
+                                        <img src="../images/bell-icon.png" alt="Notifications" class="bell-icon" />
+                                        <span class="notification-badge" id="notificationCount">0</span>
+                                    </div>
+
+                                    <a href="../login.aspx" title="Logout" class="tv-logout-link">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                            <polyline points="16 17 21 12 16 7"></polyline>
+                                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                                        </svg>
+                                        Logout
+            </a>
                                 </div>
-                                <div class="notification-list" id="notificationList">
-                                    <div style="text-align: center; padding: 20px; color: #888;">Loading...</div>
+
+                                <div class="notification-dropdown" id="notificationDropdown">
+                                    <div class="notification-header">
+                                        <h6>Notifications</h6>
+                                        <button type="button" class="mark-all-read" id="markAllRead">
+                                            <img src="../images/check-double-icon.png" alt="Mark all as read" class="check-icon" />
+                                            Mark all as read
+               
+                                        </button>
+                                    </div>
+                                    <div class="notification-list" id="notificationList">
+                                        <div class="notification-empty" id="notifPanelEmpty" style="display: none;">No notifications</div>
+                                    </div>
                                 </div>
+
                             </div>
                         </div>
 
-                        <%-- notifica--%>
+                        <div class="tv-header">
+                            <div class="tv-title-wrap">
+                                <span class="tv-title-icon"><i class="far fa-eye"></i></span>
+                                <div>
+                                    <h1 class="tv-title">Tray Verification</h1>
+                                    <p class="tv-subtitle">Dietitian review &mdash; verify allergens, diet compliance, and presentation before dispatch.</p>
+                                </div>
+                            </div>
+                            <div class="tv-header-actions">
+                                <span class="tv-counter" id="tvCounterText">
+                                    <strong id="tvVerifiedCount">0</strong> verified &middot; <span id="tvTotalCount">0</span> total
+                                </span>
+                                <button type="button" class="tv-refresh-btn" id="btnRefreshTrays" onclick="LoadTrayVerificationList()" title="Refresh Trays">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="tv-grid" id="trayVerificationGrid"></div>
+
+
                     </div>
                 </div>
             </div>
         </div>
-
-    
 
         <!-- MODAL -->
         <div class="modal fade" id="modalSuccess" tabindex="-1" aria-labelledby="reportsModalLabel" aria-hidden="true">
@@ -298,26 +340,7 @@
             </div>
         </div>
 
-        <div class="modal fade" id="modalConfirmDelete" tabindex="-1" role="dialog">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Confirm Delete</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                            <img src="../images/close-white.svg">
-                        </button>
-                    </div>
-                    <div class="modal-body">
-                        Are you sure you want to delete this serving entry?
-                   
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" id="btnCancelDeleteServing">Cancel</button>
-                        <button type="button" class="btn btn-danger" onclick="DeleteServing()">Delete</button>
-                    </div>
-                </div>
-            </div>
-        </div>
+
 
         <!-- JS CSS -->
         <script src="../js/bootstrap.bundle.min.js"></script>
@@ -327,3 +350,4 @@
     </form>
 </body>
 </html>
+s

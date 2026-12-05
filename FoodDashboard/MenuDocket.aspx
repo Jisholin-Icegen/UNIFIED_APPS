@@ -547,32 +547,41 @@
                         </div>
 
                         <!-- Filter Card -->
+                        <!-- Filter Card -->
                         <div style="background: #fff; border: 1.5px solid #d9dee7; border-radius: 18px; padding: 10px 14px; margin: 0 20px 16px; box-shadow: 0 1px 4px rgba(0,0,0,.05);">
-
-                            <div class="filters-bar" style="display: flex; align-items: center; gap: 10px;">
+                            <div class="filters-bar" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
 
                                 <!-- Search -->
-                                <div style="flex: 1; position: relative;">
+                                <div style="flex: 1; min-width: 240px; position: relative;">
                                     <img src="../images/search-normal.png"
                                         style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; opacity: .6;">
 
                                     <input type="text"
                                         id="txtSearchDocket"
                                         autocomplete="off"
-                                        placeholder="Search by patient name or room..."
+                                        placeholder="Search by patient name, MRN, or room..."
                                         style="width: 100%; height: 42px; padding: 0 14px 0 44px; border: none; border-radius: 10px; background: #f4f5f7; font-size: 15px; outline: none; box-sizing: border-box;">
                                 </div>
 
                                 <!-- Date -->
-                                <div style="width: 220px;">
+                                <div style="width: 190px;">
                                     <input type="date"
                                         id="filterDate"
                                         class="filter-date-input"
                                         style="width: 100%; height: 42px; padding: 0 14px; border: none; border-radius: 10px; background: #f4f5f7; font-size: 15px; outline: none; box-sizing: border-box;">
                                 </div>
 
+                                <!-- Session / Meal Type (NEW) -->
+                                <div style="width: 190px;">
+                                    <select id="ddlMealType"
+                                        class="filter-select"
+                                        style="width: 100%; height: 42px; padding: 0 14px; border: none; border-radius: 10px; background: #f4f5f7; font-size: 15px; outline: none; cursor: pointer; box-sizing: border-box;">
+                                        <option value="">All sessions</option>
+                                    </select>
+                                </div>
+
                                 <!-- Ward -->
-                                <div style="width: 210px;">
+                                <div style="width: 200px;">
                                     <select id="ddlWard"
                                         class="filter-select"
                                         style="width: 100%; height: 42px; padding: 0 14px; border: none; border-radius: 10px; background: #f4f5f7; font-size: 15px; outline: none; cursor: pointer; box-sizing: border-box;">
@@ -581,7 +590,6 @@
                                 </div>
 
                             </div>
-
                         </div>
 
                         <!-- Dockets Table -->
@@ -589,19 +597,22 @@
                             <table class="dockets-table" style="width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;">
                                 <thead>
                                     <tr style="background: #f8fafc; border-bottom: 1px solid #e5e7eb;">
-                                        <th style="padding: 12px 16px; text-align: left; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Room</b></th>
-                                        <th style="padding: 12px 16px; text-align: left; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Patient</b></th>
-                                        <th style="padding: 12px 16px; text-align: left; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Ward</b></th>
-                                        <th style="padding: 12px 16px; text-align: left; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Meal</b></th>
-                                        <th style="padding: 12px 16px; text-align: left; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Items</b></th>
-                                        <th style="padding: 12px 16px; text-align: left; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Diet / Allergies</b></th>
-                                        <th style="padding: 12px 16px; text-align: left; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Status</b></th>
-                                        <th style="padding: 12px 16px; text-align: center; font-size: 14px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.8px;"><b>Print</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>MRN No</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Patient Name</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Ward</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Room</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Meal Ordered</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Meal Order Date</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Diet Type</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Allergy</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Status</b></th>
+                                        <th style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Ordered Date Time</b></th>
+                                        <th style="padding: 12px 16px; text-align: center; font-size: 13px; font-weight: 700; color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.6px;"><b>Print</b></th>
                                     </tr>
                                 </thead>
                                 <tbody id="tblDocketsBody">
                                     <tr>
-                                        <td colspan="8" style="text-align: center; padding: 30px; color: #888;">Loading dockets...</td>
+                                        <td colspan="11" style="text-align: center; padding: 30px; color: #888;">Loading dockets...</td>
                                     </tr>
                                 </tbody>
                             </table>

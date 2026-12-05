@@ -18,7 +18,7 @@ Copyright (C) Microsoft Corporation. All rights reserved.
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectGuid>{c8965ec6-0edf-4bd3-8c28-2020539af0de}</ProjectGuid>
     <SourceWebPhysicalPath>$(MSBuildThisFileDirectory)</SourceWebPhysicalPath>
-    <SourceWebVirtualPath>/MULTITENANT_WEBAPP-DIAL50</SourceWebVirtualPath>
+    <SourceWebVirtualPath>/UNIFIED_APPS-WEBAPP-V2</SourceWebVirtualPath>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <SourceWebProject>
     </SourceWebProject>

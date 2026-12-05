@@ -3,12 +3,59 @@ var currentTab = "all";
 var currentStatusFilter = "all";
 var globalMealCategories = [];
 var foodOrderingFlag = 0;
-var autoRefreshTimer = null; 
-var isRefreshing = false;    
+var autoRefreshTimer = null;
+var isRefreshing = false;
+
+var currentSessionFilter = "all";
+
+function LoadSessionDropdown(callback) {
+    var servingUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETSERVINGLIST"));
+
+    $.ajax({
+        url: servingUrl,
+        type: "GET",
+        dataType: "json",
+        success: function (srvRes) {
+            var list = Array.isArray(srvRes) ? srvRes : [];
+            globalMealCategories = list.map(function (item) {
+                return item.NAME || "";
+            }).filter(Boolean);
+
+            var prevSession = $('#ddlSessionFilter').val() || currentSessionFilter || 'all';
+            var sessionHtml = '<option value="all">Select Session</option>';
+
+            $.each(list, function (i, item) {
+                var code = item.CODE != null ? String(item.CODE) : "";
+                var name = item.NAME || "";
+                if (code && name) {
+                    sessionHtml += '<option value="' + escapeHtml(code) + '">' + escapeHtml(name) + '</option>';
+                }
+            });
+
+            $('#ddlSessionFilter').html(sessionHtml);
+
+            if ($('#ddlSessionFilter option[value="' + prevSession.replace(/"/g, '\\"') + '"]').length > 0) {
+                $('#ddlSessionFilter').val(prevSession);
+            } else {
+                $('#ddlSessionFilter').val('all');
+                currentSessionFilter = 'all';
+            }
+
+            if (typeof callback === "function") callback();
+        },
+        error: function (xhr, status, err) {
+            console.warn("[MyStation] Failed to load session dropdown:", err);
+            if (typeof callback === "function") callback();
+        }
+    });
+}
 
 function LoadMyStation() {
-    if (isRefreshing) return; 
+    if (isRefreshing) return;
     isRefreshing = true;
+
+    var selectedDate = $('#txtMealOrderDate').val() || '';
+    var selectedSession = $('#ddlSessionFilter').val() || currentSessionFilter || 'all';
 
     var flagUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETFOODORDERINGFLAG"));
 
@@ -27,73 +74,49 @@ function LoadMyStation() {
             if (foodOrderingFlag === 1) {
                 $("#readyBox").show();
                 $("#deliveredBox").hide();
-                if (currentStatusFilter === "delivered") {
-                    currentStatusFilter = "all";
-                }
+                if (currentStatusFilter === "delivered") currentStatusFilter = "all";
             } else {
                 $("#readyBox").hide();
                 $("#deliveredBox").show();
-                if (currentStatusFilter === "ready") {
-                    currentStatusFilter = "all";
-                }
+                if (currentStatusFilter === "ready") currentStatusFilter = "all";
             }
-            var catUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETSERVINGDROPDOWN"));
+
+            var dataUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMYSTATIONDATA")) +
+                "&ORDERDATE=" + encodeURIComponent(Encrypt(selectedDate)) +
+                "&SESSION=" + encodeURIComponent(Encrypt(selectedSession));
+
             $.ajax({
-                url: catUrl,
+                url: dataUrl,
                 type: "GET",
                 dataType: "json",
-                success: function (catRes) {
-                    globalMealCategories = catRes.map(item => item.NAME);
-                    var dataUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMYSTATIONDATA"));
-                    $.ajax({
-                        url: dataUrl,
-                        type: "GET",
-                        dataType: "json",
-                        success: function (res) {
-                            globalData = res || [];
-                            renderDashboard();
-                        },
-                        complete: function () {
-                            isRefreshing = false; 
-                        }
-                    });
+                success: function (res) {
+                    globalData = res || [];
+                    renderDashboard();
                 },
-                error: function () {
-                    isRefreshing = false; 
+                complete: function () {
+                    isRefreshing = false;
                 }
             });
         },
         error: function () {
             foodOrderingFlag = 0;
-            console.warn("[MyStation] Flag fetch failed — defaulting to Delivered mode.");
             $("#readyBox").hide();
             $("#deliveredBox").show();
-            if (currentStatusFilter === "ready") {
-                currentStatusFilter = "all";
-            }
-            var catUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETSERVINGDROPDOWN"));
+            if (currentStatusFilter === "ready") currentStatusFilter = "all";
+
+            var dataUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMYSTATIONDATA")) +
+                "&ORDERDATE=" + encodeURIComponent(Encrypt(selectedDate)) +
+                "&SESSION=" + encodeURIComponent(Encrypt(selectedSession));
             $.ajax({
-                url: catUrl,
+                url: dataUrl,
                 type: "GET",
                 dataType: "json",
-                success: function (catRes) {
-                    globalMealCategories = catRes.map(item => item.NAME);
-                    var dataUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMYSTATIONDATA"));
-                    $.ajax({
-                        url: dataUrl,
-                        type: "GET",
-                        dataType: "json",
-                        success: function (res) {
-                            globalData = res || [];
-                            renderDashboard();
-                        },
-                        complete: function () {
-                            isRefreshing = false; 
-                        }
-                    });
+                success: function (res) {
+                    globalData = res || [];
+                    renderDashboard();
                 },
-                error: function () {
-                    isRefreshing = false; 
+                complete: function () {
+                    isRefreshing = false;
                 }
             });
         }
@@ -105,13 +128,16 @@ function StartAutoRefresh() {
 
     autoRefreshTimer = setInterval(function () {
         if (document.visibilityState === 'visible' && !$('.modal.show').length && !isRefreshing) {
-            LoadMyStation();
+            if (currentTab === 'chefboard') {
+                LoadChefCookingBoard();
+            } else {
+                LoadMyStation();
+            }
             LoadNotifications();
             GetUnreadCount();
         }
-    }, 10000); 
+    }, 10000);
 }
-
 function StopAutoRefresh() {
     if (autoRefreshTimer) {
         clearInterval(autoRefreshTimer);
@@ -119,13 +145,15 @@ function StopAutoRefresh() {
     }
 }
 
-$(document).ready(function () {
-    StartAutoRefresh();
-});
+
 
 document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === 'visible') {
-        LoadMyStation(); 
+        if (currentTab === 'chefboard') {
+            LoadChefCookingBoard();
+        } else {
+            LoadMyStation();
+        }
         StartAutoRefresh();
     } else {
         StopAutoRefresh();
@@ -133,6 +161,10 @@ document.addEventListener("visibilitychange", function () {
 });
 
 function renderDashboard() {
+    if (currentTab === "chefboard") {
+        OpenChefCookingBoard();
+        return;
+    }
     var $wrapper = $("#orders-wrapper");
     $wrapper.empty();
 
@@ -230,7 +262,12 @@ function renderDashboard() {
         } else if (currentTab === "instant") {
             mainTitle = mainTitle.replace("orders", "instant orders").replace("Nothing", "No instant orders");
         }
-
+        if (currentTab === "chefboard") {
+            $("#orders-wrapper").removeClass("d-none");
+            $("#empty-state").addClass("d-none");
+            renderChefCookingBoard($wrapper, globalData);
+            return;
+        }
         $("#empty-state h5").text(mainTitle);
         $("#empty-state p").html(subTitle);
         $(".empty-icon-wrap i").attr("class", "fas " + icon);
@@ -253,19 +290,32 @@ function renderDashboard() {
         });
     } else {
         if (globalMealCategories && globalMealCategories.length > 0) {
+            window._retriedServingList = false;
 
             $.each(globalMealCategories, function (i, mealName) {
-                var mealOrders = filteredData.filter(x => x.MEALTYPE === mealName);
+                var mealOrders = filteredData.filter(function (x) {
+                    return String(x.MEALTYPE || '').trim().toLowerCase() === String(mealName || '').trim().toLowerCase();
+                });
                 if (mealOrders.length > 0) {
                     var themeName = mealName.toLowerCase().replace(/\s+/g, '');
                     $wrapper.append(createMealSection(mealName, mealOrders, themeName));
                 }
             });
-            var unmatched = filteredData.filter(x => !globalMealCategories.includes(x.MEALTYPE));
+
+            var normalizedCategories = globalMealCategories.map(function (c) {
+                return String(c || '').trim().toLowerCase();
+            });
+            var unmatched = filteredData.filter(function (x) {
+                return !normalizedCategories.includes(String(x.MEALTYPE || '').trim().toLowerCase());
+            });
             if (unmatched.length > 0) {
                 $wrapper.append(createMealSection("Other Items", unmatched, "other"));
             }
-
+        } else if (!window._retriedServingList) {
+            window._retriedServingList = true;
+            LoadSessionDropdown(function () {
+                renderDashboard();
+            });
         } else {
             $wrapper.append(`
                 <div class="text-center p-5 text-muted">
@@ -278,7 +328,185 @@ function renderDashboard() {
     }
 
 }
+var chefBoardDate = "";
+var chefBoardSession = "all";
 
+function OpenChefCookingBoard() {
+    $(".filter-tabs-wrapper").addClass("chef-board-mode");
+    $("#orders-wrapper").addClass("d-none");
+    $("#empty-state").addClass("d-none");
+    $("#filter-notification").addClass("d-none");
+    $("#topRightFilters").addClass("d-none");
+    $(".status-filter").closest(".row").addClass("d-none");
+    $("#chef-board-wrapper").removeClass("d-none");
+
+    if (!chefBoardDate) {
+        chefBoardDate = $('#txtMealOrderDate').val() || '';
+    }
+    if (!chefBoardSession || chefBoardSession === 'all') {
+        var topSession = $('#ddlSessionFilter').val();
+        chefBoardSession = (topSession && topSession !== 'all') ? topSession : 'all';
+    }
+
+    BuildChefBoardShell();
+    LoadChefCookingBoard();
+}
+function BuildChefBoardShell() {
+    var $board = $("#chef-board-wrapper");
+
+    var sessionOptionsHtml = '<option value="all">All Sessions</option>';
+    $('#ddlSessionFilter option').each(function () {
+        var val = $(this).val();
+        var txt = $(this).text();
+        if (val && val !== 'all') {
+            var selectedAttr = (String(val) === String(chefBoardSession)) ? ' selected' : '';
+            sessionOptionsHtml += '<option value="' + escapeHtml(val) + '"' + selectedAttr + '>' + escapeHtml(txt) + '</option>';
+        }
+    });
+
+    var shellHtml = `
+        <div class="chef-board-section">
+            <h4 class="chef-board-main-heading">Chef Cooking Board</h4>
+
+            <div class="row g-4 mb-4">
+                <div class="col-md-5">
+                    <label for="txtChefBoardDate" class="chef-filter-label">Meal Order Date</label>
+                    <input type="date" id="txtChefBoardDate" class="form-control chef-filter-input" value="${escapeHtml(chefBoardDate)}" />
+                </div>
+                <div class="col-md-5 ms-md-auto">
+                    <label for="ddlChefBoardSession" class="chef-filter-label">Select Session</label>
+                    <select id="ddlChefBoardSession" class="form-select chef-filter-input">
+                        ${sessionOptionsHtml}
+                    </select>
+                </div>
+            </div>
+
+            <h5 id="chefBoardListHeading" class="chef-list-heading">All Sessions Cooking List</h5>
+
+            <div class="chef-board-card">
+                <div class="table-responsive">
+                    <table class="chef-board-table">
+                        <thead>
+                            <tr>
+                                <th>Menu Name</th>
+                                <th class="text-center">Total to Cook</th>
+                                <th class="text-center">Already Cooked</th>
+                                <th class="text-center">Pending to Cook</th>
+                            </tr>
+                        </thead>
+                        <tbody id="chefBoardTableBody">
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>`;
+
+    $board.html(shellHtml);
+
+    $('#txtChefBoardDate').off('change').on('change', function () {
+        var val = $(this).val();
+        if (!val) return;
+        chefBoardDate = val;
+        LoadChefCookingBoard();
+    });
+
+    $('#ddlChefBoardSession').off('change').on('change', function () {
+        chefBoardSession = $(this).val() || 'all';
+        LoadChefCookingBoard();
+    });
+}
+function CloseChefCookingBoard() {
+    $(".filter-tabs-wrapper").removeClass("chef-board-mode");
+    $("#chef-board-wrapper").addClass("d-none").empty();
+    $("#topRightFilters").removeClass("d-none");
+    $(".status-filter").closest(".row").removeClass("d-none");
+}
+
+function LoadChefCookingBoard() {
+    if ($('#txtChefBoardDate').length === 0) {
+        BuildChefBoardShell();
+    }
+
+    var inputVal = $('#txtChefBoardDate').val();
+    var selectedDate = inputVal || chefBoardDate || $('#txtMealOrderDate').val() || '';
+    var selectedSession = $('#ddlChefBoardSession').val() || chefBoardSession || 'all';
+
+    chefBoardDate = selectedDate;
+    chefBoardSession = selectedSession;
+    isBoardRefreshing = true;
+
+    var boardUrl = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETCHEFCOOKINGBOARD")) +
+        "&ORDERDATE=" + encodeURIComponent(Encrypt(selectedDate)) +
+        "&SESSION=" + encodeURIComponent(Encrypt(selectedSession));
+
+    $.ajax({
+        url: boardUrl,
+        type: "GET",
+        dataType: "json",
+        success: function (res) {
+            RenderChefCookingBoardView(res || []);
+        },
+        error: function () {
+            RenderChefCookingBoardView([]);
+        },
+        complete: function () {
+            isBoardRefreshing = false;
+        }
+    });
+}
+
+function RenderChefCookingBoardView(rows) {
+    var activeSessionLabel = "All Sessions";
+    if (chefBoardSession && chefBoardSession !== 'all') {
+        var matchedOpt = $('#ddlChefBoardSession option[value="' + String(chefBoardSession).replace(/"/g, '\\"') + '"]');
+        activeSessionLabel = matchedOpt.length ? matchedOpt.text().trim() : chefBoardSession;
+    }
+    $('#chefBoardListHeading').text(activeSessionLabel + ' Cooking List');
+
+    var summaryList = (rows || []).map(function (row) {
+        var totalQty = parseInt(row.TotalToCook != null ? row.TotalToCook : (row.TotalCookQty != null ? row.TotalCookQty : row.TOTALCOOKQTY), 10);
+        var cookedQty = parseInt(row.AlreadyCooked != null ? row.AlreadyCooked : row.ALREADYCOOKED, 10);
+        var pendingQty = parseInt(row.PendingToCook != null ? row.PendingToCook : row.PENDINGTOCOOK, 10);
+
+        totalQty = isNaN(totalQty) ? 0 : totalQty;
+        cookedQty = isNaN(cookedQty) ? 0 : cookedQty;
+        if (isNaN(pendingQty)) {
+            pendingQty = Math.max(0, totalQty - cookedQty);
+        }
+
+        return {
+            menuName: String(row.MenuName != null ? row.MenuName : (row.MENUNAME || row.ITEMNAME || 'Unknown Item')).trim().toUpperCase(),
+            totalToCook: totalQty,
+            alreadyCooked: cookedQty,
+            pendingToCook: pendingQty
+        };
+    });
+
+    var tableBodyHtml = "";
+    if (summaryList.length === 0) {
+        tableBodyHtml = `
+            <tr>
+                <td colspan="4" class="text-center py-4 text-muted">
+                    No items found to cook for the selected date and session.
+                </td>
+            </tr>`;
+    } else {
+        tableBodyHtml = summaryList.map(function (row) {
+            return `
+                <tr>
+                    <td>${escapeHtml(row.menuName)}</td>
+                    <td class="text-center">${row.totalToCook}</td>
+                    <td class="text-center">${row.alreadyCooked}</td>
+                    <td class="text-center">${row.pendingToCook}</td>
+                </tr>`;
+        }).join('');
+    }
+
+    $('#chefBoardTableBody').html(tableBodyHtml);
+}
 function groupOrdersById(data) {
     var groups = {};
     data.forEach(function (item) {
@@ -726,6 +954,9 @@ function createOrderCard(items) {
         return h(JSON.stringify(String(value == null ? "" : value)));
     }
 
+    var rawMrn = firstItem.MRN != null ? String(firstItem.MRN).trim() : "";
+    var mrnValue = rawMrn !== "" ? rawMrn : "-";
+
     var specialInstruction = (firstItem.SPECIALINSTRUCTION || "").trim();
     if (specialInstruction.toLowerCase() === "none") {
         specialInstruction = "";
@@ -788,12 +1019,10 @@ function createOrderCard(items) {
         } else if (isItemFinished) {
             actionHtml = `<button type="button" class="oc-action-btn oc-print-btn" onclick="PrintItemSticker(${jsArg(o.ID)})"><i class="fas fa-print"></i> Print</button>`;
         } else if (canStart) {
-            // Show Start & Deny when Placed/Confirmed
             actionHtml = `
                 <button type="button" class="oc-action-btn oc-start-btn" onclick="ChangeStatus(${jsArg(o.ID)}, 'Preparing')"><i class="fas fa-play"></i> Start</button>
                 <button type="button" class="oc-action-btn oc-deny-btn" onclick="OpenDenyModal(${jsArg(o.ID)}, ${jsArg(o.ITEMNAME)})"><i class="fas fa-times-circle"></i> Deny</button>`;
         } else if (isCooking) {
-            // Hide Deny button when Cooking
             actionHtml = `<button type="button" class="oc-action-btn oc-ready-btn" onclick="ChangeStatus(${jsArg(o.ID)}, 'Ready')"><i class="fas fa-check"></i> ${readyLabel}</button>`;
         }
 
@@ -863,6 +1092,7 @@ function createOrderCard(items) {
                         <span class="oc-order-number"><span>ORD</span> ${h(orderId)}</span>
                         <span class="oc-patient"><i class="far fa-user"></i> ${h(firstItem.ORDERBY || firstItem.PATIENTNAME || "Patient")}</span>
                         <span class="oc-room"><i class="fas fa-door-open"></i> Room ${h(firstItem.ROOMNO)}</span>
+                        <span class="oc-mrn"><i class="far fa-id-card"></i> <span>MRN NO</span> ${h(mrnValue)}</span>
                     </div>
                     <div class="oc-time"><i class="far fa-clock"></i> ${h(displayTime)}</div>
                     ${metaBadgesHtml}
@@ -885,7 +1115,23 @@ function createOrderCard(items) {
             </div>
         </div>`;
 }
+function OpenMealOrderDatePicker(e) {
+    if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    var input = document.getElementById("txtMealOrderDate");
+    if (!input) return;
 
+    input.focus();
+    if (typeof input.showPicker === "function") {
+        try {
+            input.showPicker();
+        } catch (err) {
+            // Fallback already focused above
+        }
+    }
+}
 function OpenDenyModal(rowId, itemName) {
     $('#hdnDenyRowId').val(rowId);
     $('#txtDenyItemName').val(itemName);
@@ -1082,7 +1328,7 @@ function SubmitAlternateFood() {
     var url = hurl + "Service/Service.aspx?Process=" +
         encodeURIComponent(Encrypt("APPLYALTERNATEMENU")) +
         "&ORDERID=" + encodeURIComponent(Encrypt(String(orderId))) +
-        "&OLDITEMID=" + encodeURIComponent(Encrypt(String(oldRowId))) + 
+        "&OLDITEMID=" + encodeURIComponent(Encrypt(String(oldRowId))) +
         "&NEWITEMID=" + encodeURIComponent(Encrypt(String(newItemId))) +
         "&REASON=" + encodeURIComponent(Encrypt(reason)) +
         "&USER=" + encodeURIComponent(Encrypt(userName));
@@ -1179,178 +1425,365 @@ function ChangeStatus(id, requestedStatus) {
 }
 
 function PrintFullDocket(orderId, mealType) {
-    var items = globalData.filter(x => x.ORDERID == orderId && x.MEALTYPE == mealType);
-    if (items.length === 0) return;
+    var items = globalData.filter(function (x) {
+        return String(x.ORDERID) === String(orderId) && String(x.MEALTYPE) === String(mealType);
+    });
+    if (!items || items.length === 0) return;
+
+    function h(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function formatDateShort(rawDate) {
+        if (!rawDate) return "-";
+        var d;
+        if (typeof rawDate === "string" && rawDate.indexOf("Date") !== -1) {
+            var ms = parseInt(rawDate.replace(/\/Date\((.*?)\)\//gi, "$1"), 10);
+            d = new Date(ms);
+        } else {
+            d = new Date(rawDate);
+        }
+        if (isNaN(d.getTime())) return String(rawDate);
+        var dd = String(d.getDate()).padStart(2, "0");
+        var mm = String(d.getMonth() + 1).padStart(2, "0");
+        var yyyy = d.getFullYear();
+        return dd + "/" + mm + "/" + yyyy;
+    }
+
+    function formatOrderedByDateTime(rawDate) {
+        if (!rawDate) return "";
+        var d;
+        if (typeof rawDate === "string" && rawDate.indexOf("Date") !== -1) {
+            var ms = parseInt(rawDate.replace(/\/Date\((.*?)\)\//gi, "$1"), 10);
+            d = new Date(ms);
+        } else {
+            d = new Date(rawDate);
+        }
+        if (isNaN(d.getTime())) return String(rawDate);
+        var dd = String(d.getDate()).padStart(2, "0");
+        var mm = String(d.getMonth() + 1).padStart(2, "0");
+        var yyyy = d.getFullYear();
+        var timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        return dd + "/" + mm + "/" + yyyy + ", " + timeStr;
+    }
+
+    function collectUniqueNotes(rows, fieldName) {
+        var list = rows
+            .map(function (x) { return x[fieldName] == null ? "" : String(x[fieldName]).trim(); })
+            .filter(function (v) { return v !== "" && v.toLowerCase() !== "none" && v !== "-"; });
+        return [...new Set(list)];
+    }
 
     var o = items[0];
-    var badgeHtml = "";
-    if (o.ISPREORDER == "1") {
-        badgeHtml = `<div style="border: 1.5px solid #4338ca; color: #4338ca; background-color: #f5f3ff; padding: 3px 12px; border-radius: 20px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 800; text-transform: uppercase;"><span style="margin-right: 6px; font-size: 12px;">📅</span> PRE-ORDER</div>`;
+
+    var servingDate = formatDateShort(o.SERVINGDATE || o.ORDERDATE || o.CREATEDON);
+    var patientName = o.PATIENTNAME || o.ORDERBY || "-";
+    var dob = (o.DOB != null && String(o.DOB).trim() !== "") ? formatDateShort(o.DOB) : "-";
+    var age = (o.AGE != null && String(o.AGE).trim() !== "") ? String(o.AGE) : "-";
+    var mrn = (o.MRN != null && String(o.MRN).trim() !== "") ? String(o.MRN).trim() : "-";
+    var passportNo = (o.PASSPORTNO != null && String(o.PASSPORTNO).trim() !== "") ? String(o.PASSPORTNO).trim() : "-";
+
+    var rawIsolation = o.IS_ISOLATION !== undefined ? o.IS_ISOLATION : o.ISOLATION;
+    var isolation = "No";
+    var normIsolation = rawIsolation == null ? "" : String(rawIsolation).trim().toLowerCase();
+
+    if (rawIsolation === 1 || rawIsolation === "1" || rawIsolation === true || normIsolation === "yes" || normIsolation === "true") {
+        isolation = "Yes";
+    } else if (rawIsolation === 0 || rawIsolation === "0" || rawIsolation === false || normIsolation === "" || normIsolation === "no" || normIsolation === "false") {
+        isolation = "No";
     } else {
-        badgeHtml = `<div style="border: 1.5px solid #eab308; color: #856404; background-color: #fefce8; padding: 3px 12px; border-radius: 20px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 800; text-transform: uppercase;"><span style="margin-right: 6px; font-size: 12px;">⚡</span> INSTANT</div>`;
+        isolation = String(rawIsolation).trim();
     }
 
-    var dietName = o.DIETTYPE || "";
-    var instructions = items.map(x => x.SPECIALINSTRUCTION).filter(x => x && x.trim() !== "" && x.toLowerCase() !== "none");
-    var uniqueInstructions = [...new Set(instructions)].join(" | ");
+    var orderNo = o.ORDERNO || o.ORDERID || "-";
 
-    var delayNotified = o.DELAY_NOTIFIED == 1 || o.DELAY_NOTIFIED == "1";
-    var delayReason = (o.DELAY_REASON || "").trim();
+    var wardRoomBed = [o.WARD, o.ROOMNO, o.BEDNO]
+        .map(function (v) { return v == null ? "" : String(v).trim(); })
+        .filter(Boolean)
+        .join(" : ") || "-";
 
-    var changedItem = items.find(x => x.MENUCHANGED == 1 || x.MENUCHANGED == "1");
-    var altFoodText = "";
-    if (changedItem) {
-        var reason = (changedItem.MENUCHANGE_REASON || "").trim();
-        altFoodText = (reason && reason !== changedItem.ITEMNAME) ? `${changedItem.ITEMNAME} (${reason})` : changedItem.ITEMNAME;
-    }
+    var dietType = (o.DIETTYPE && String(o.DIETTYPE).trim() !== "") ? String(o.DIETTYPE) : "-";
 
-    var allAllergies = items.map(x => x.ALLERGENS).filter(x => x && x.toLowerCase() !== "none" && x.trim() !== "");
-    var uniqueAllergies = [...new Set(allAllergies)].join(", ");
+    var uniqueDietaryNotes = collectUniqueNotes(items, "DIETARYNOTES");
+    var dietaryNotesText = uniqueDietaryNotes.length > 0 ? uniqueDietaryNotes.join(" | ") : "-";
 
-    // Construct the separate colored boxes for Diet and Allergy
-    var topBoxesHtml = `<div style="margin: 15px 0; display: flex; flex-direction: column; gap: 8px;">`;
-    if (dietName) {
-        topBoxesHtml += `
-            <div style="border: 1.5px solid #bbf7d0; background-color: #f0fdf4; color: #15803d; padding: 10px 15px; border-radius: 8px; font-weight: 800; font-size: 13px; display: flex; align-items: center; text-transform: uppercase;">
-                <i class="fas fa-leaf" style="margin-right: 10px; font-size: 16px;"></i> DIET: ${dietName}
-            </div>`;
-    }
-    if (uniqueAllergies) {
-        topBoxesHtml += `
-            <div style="border: 1.5px solid #fecaca; background-color: #fff5f5; color: #b91c1c; padding: 10px 15px; border-radius: 8px; font-weight: 800; font-size: 13px; display: flex; align-items: center; text-transform: uppercase;">
-                <i class="fas fa-exclamation-triangle" style="margin-right: 10px; font-size: 16px;"></i> ALLERGIES: ${uniqueAllergies}
-            </div>`;
-    }
-    topBoxesHtml += `</div>`;
+    var uniqueMedicalNotes = collectUniqueNotes(items, "MEDICALNOTES");
+    var uniqueAllergies = collectUniqueNotes(items, "ALLERGENS");
+    var allergyNotesCombined = [...new Set(uniqueMedicalNotes.concat(uniqueAllergies))];
+    var allergyText = allergyNotesCombined.length > 0 ? allergyNotesCombined.join(", ") : "-";
 
-    // Construct the Grey box for other info (Delay, Alternate, Instructions)
-    var greyBoxContent = "";
-    if (delayNotified) {
-        greyBoxContent += `<div style="margin-bottom: 4px;">DELAY: ${o.DELAY_MINUTES} MIN ${delayReason ? '— ' + delayReason : ''}</div>`;
-    }
-    if (changedItem) {
-        greyBoxContent += `<div style="margin-bottom: 4px;">ALTERNATE FOOD: ${altFoodText}</div>`;
-    }
-    if (uniqueInstructions) {
-        greyBoxContent += `<div>SPECIAL INSTRUCTION: ${uniqueInstructions}</div>`;
-    }
+    var specialInstructionsList = collectUniqueNotes(items, "SPECIALINSTRUCTION");
+    var remarksText = specialInstructionsList.length > 0 ? specialInstructionsList.join(" | ") : "-";
 
-    var greyBoxHtml = greyBoxContent !== "" ? `
-        <div style="border: 1.5px solid #e2e8f0; background-color: #f8fafc; color: #475569; padding: 12px 15px; border-radius: 8px; font-weight: 700; font-size: 13px; font-style: italic; margin-bottom: 15px; text-transform: uppercase;">
-            ${greyBoxContent}
-        </div>
-    ` : '';
+    var itemsHtml = items.map(function (item) {
+        var isDenied = (item.ISDENIED == 1 || item.ISDENIED === true || item.STATUS === "Denied");
+        var qty = item.QUANTITY || 1;
+        var itemName = item.ITEMNAME || "";
+        var categoryLabel = (item.CATEGORYNAME || item.SUBCATEGORY || item.ITEMTYPE || "").trim();
+        var itemDesc = (item.ITEMDESCRIPTION || item.DESCRIPTION || "").trim();
 
-    var tableRows = items.map((item, index) => {
-        var isDenied = (item.ISDENIED == 1 || item.ISDENIED === true || item.STATUS === 'Denied');
-
-        var itemNameStyle = isDenied ? 'text-decoration: line-through; color: #dc2626; opacity: 0.7;' : 'color: #000;';
-        var qtyStyle = isDenied ? 'text-decoration: line-through; color: #dc2626; opacity: 0.7;' : 'color: #000;';
-
-        var statusLabel = isDenied ? `
-            <div style="font-size: 11px; font-weight: 800; color: #dc2626; text-transform: uppercase; margin-top: 4px; text-decoration: none; font-style: normal;">
-                ⛔ DENIED: ${item.DENIEDREASON || 'No reason provided'}
-            </div>` : '';
+        var strikeStyle = isDenied ? "text-decoration: line-through; color: #dc2626;" : "color: #111827;";
+        var deniedNote = isDenied
+            ? `<div style="font-size: 11px; font-weight: 700; color: #dc2626; margin-top: 2px;">DENIED: ${h(item.DENIEDREASON || "No reason")}</div>`
+            : "";
 
         return `
-            <tr style="border-bottom: 1px dotted #cbd5e1;">
-                <td style="padding: 15px 0; font-size: 13px; color: #64748b; font-weight: 600; vertical-align: top;">${item.ORDERID}-${index + 1}</td>
-                <td style="padding: 15px 0; font-size: 15px; font-weight: 900; ${qtyStyle} vertical-align: top;">${item.QUANTITY}x</td>
-                <td style="padding: 15px 0; font-size: 15px; font-weight: 600; vertical-align: top;">
-                    <span style="${itemNameStyle}">${item.ITEMNAME}</span>
-                    ${statusLabel}
-                </td>
-                <td style="padding: 15px 0; text-align: right; vertical-align: top;">
-                    <div style="width: 18px; height: 18px; border: 2px solid ${isDenied ? '#cbd5e1' : '#1e293b'}; border-radius: 4px; display: inline-block;"></div>
-                </td>
-            </tr>`;
-    }).join('');
+            <div style="margin-bottom: 12px; text-align: center;">
+                ${categoryLabel ? `<div style="font-size: 12px; color: #4b5563; margin-bottom: 2px;">${h(categoryLabel)}</div>` : ""}
+                <div style="font-size: 15px; font-weight: 800; ${strikeStyle}">
+                    ${h(qty)}x ${h(itemName)}${itemDesc ? ` : <span style="font-weight: 600;">${h(itemDesc)}</span>` : ""}
+                </div>
+                ${deniedNote}
+            </div>`;
+    }).join("");
+
+    var orderedByUser = o.ORDEREDBY || o.ORDERBY || sessionStorage.getItem("NAME") || "System";
+    var orderedByTime = formatOrderedByDateTime(o.CREATEDON);
+    var orderedByFull = orderedByTime ? (orderedByUser + ", " + orderedByTime) : orderedByUser;
 
     var html = `
-        <div style="border: 2.5px solid #1e293b; border-radius: 15px; padding: 25px; width: 480px; margin: auto; font-family: 'Segoe UI', Tahoma, sans-serif; background: #fff; position: relative;">
+        <div style="border: 2.5px solid #1e293b; border-radius: 15px; padding: 25px; width: 480px; margin: auto; font-family: 'Segoe UI', Tahoma, sans-serif; background: #fff; position: relative; color: #111827;">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 15px;">
                 <div style="font-size: 11px; font-weight: 800; color: #64748b; letter-spacing: 0.5px;">DIAL50 · KITCHEN ORDER DOCKET</div>
                 <div style="text-align: right;">
                     <div style="font-size: 10px; font-weight: 700; color: #64748b;">ORDER NO</div>
-                    <div style="font-size: 18px; font-weight: 900; color: #000;">#${o.ORDERID}</div>
+                    <div style="font-size: 18px; font-weight: 900; color: #000;">#${h(orderNo)}</div>
                 </div>
             </div>
 
-            <h1 style="font-size: 32px; font-weight: 900; margin: 0; color: #000;">${o.MEALTYPE}</h1>
-            
-            <div style="margin-top: 15px;">${badgeHtml}</div>
-
-            <div style="margin-top: 25px;">
-                <h2 style="font-size: 24px; font-weight: 700; color: #1e293b; margin: 0;">${o.ORDERBY || o.PATIENTNAME}</h2>
-                <p style="font-size: 18px; font-weight: 600; color: #64748b; margin: 5px 0 0 0;">Room ${o.ROOMNO}</p>
-            </div>
-
-            ${topBoxesHtml}
-            ${greyBoxHtml}
-
-            <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
-                <thead>
-                    <tr style="text-align: left; border-bottom: 2.5px solid #1e293b;">
-                        <th style="padding: 10px 0; font-size: 12px; font-weight: 800; color: #64748b;">ITEM NO</th>
-                        <th style="padding: 10px 0; font-size: 12px; font-weight: 800; color: #64748b;">QTY</th>
-                        <th style="padding: 10px 0; font-size: 12px; font-weight: 800; color: #64748b;">ITEM</th>
-                        <th style="padding: 10px 0; width: 30px;"></th>
+            <div style="font-size: 13px; line-height: 1.4;">
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px;">
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; width: 120px;">Serving Date</td>
+                        <td style="padding: 2px 4px; width: 10px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(servingDate)}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    ${tableRows}
-                </tbody>
-            </table>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Patient Name</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px; font-weight: 700;" colspan="3">${h(patientName)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">DOB</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;">${h(dob)}</td>
+                        <td style="padding: 2px 4px; font-weight: 700; text-align: right;">Age</td>
+                        <td style="padding: 2px 4px;">: ${h(age)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">MRN</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;">${h(mrn)}</td>
+                        <td style="padding: 2px 4px; font-weight: 700; text-align: right;">Isolation</td>
+                        <td style="padding: 2px 4px;">: ${h(isolation)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Passport No</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(passportNo)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Order No</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px; font-weight: 700;" colspan="3">${h(orderNo)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Ward: Room/Bed</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(wardRoomBed)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Diet Type</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(dietType)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Dietary Notes</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(dietaryNotesText)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; padding-top: 8px;">Allergy</td>
+                        <td style="padding: 2px 4px; padding-top: 8px;">:</td>
+                        <td style="padding: 2px 4px; padding-top: 8px;" colspan="3">${h(allergyText)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Remarks</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(remarksText)}</td>
+                    </tr>
+                </table>
+
+                <div style="border: 2px solid #111827; text-align: center; padding: 6px 10px; font-size: 20px; font-weight: 800; margin: 12px 0;">
+                    ${h(mealType || o.MEALTYPE || "")}
+                </div>
+
+                <div style="margin: 12px 0;">
+                    ${itemsHtml}
+                </div>
+
+                <div style="text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; margin: 14px 0;">
+                    ************** END OF ORDER **************
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse;">
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; width: 95px; vertical-align: top;">Remarks</td>
+                        <td style="padding: 2px 4px; width: 10px; vertical-align: top;">:</td>
+                        <td style="padding: 2px 4px; vertical-align: top;">${h(remarksText)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; vertical-align: top;">Ordered By</td>
+                        <td style="padding: 2px 4px; vertical-align: top;">:</td>
+                        <td style="padding: 2px 4px; vertical-align: top;">${h(orderedByFull)}</td>
+                    </tr>
+                </table>
+            </div>
         </div>`;
 
     openPrintWindow(html);
 }
 
 function PrintItemSticker(id) {
-    var o = globalData.find(x => x.ID == id);
+    var o = globalData.find(function (x) { return x.ID == id; });
     if (!o) return;
-    var allergyHtml = "";
-    if (o.ALLERGENS && o.ALLERGENS.toLowerCase() !== "none" && o.ALLERGENS.trim() !== "") {
-        allergyHtml = `
-            <div style="border: 1.5px solid #fecaca; background-color: #fff5f5; color: #b91c1c; 
-                        padding: 8px 12px; border-radius: 8px; font-weight: 800; font-size: 12px; 
-                        margin-top: 15px; display: flex; align-items: center; text-transform: uppercase;">
-                <span style="margin-right: 8px; font-size: 14px;">⚠</span> 
-                ALLERGIES: ${o.ALLERGENS}
-            </div>`;
+
+    function h(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
     }
 
+    function formatDateShort(rawDate) {
+        if (!rawDate) return "-";
+        var d;
+        if (typeof rawDate === "string" && rawDate.indexOf("Date") !== -1) {
+            var ms = parseInt(rawDate.replace(/\/Date\((.*?)\)\//gi, "$1"), 10);
+            d = new Date(ms);
+        } else {
+            d = new Date(rawDate);
+        }
+        if (isNaN(d.getTime())) return String(rawDate);
+        var dd = String(d.getDate()).padStart(2, "0");
+        var mm = String(d.getMonth() + 1).padStart(2, "0");
+        var yyyy = d.getFullYear();
+        return dd + "/" + mm + "/" + yyyy;
+    }
+
+    function cleanNote(val) {
+        if (val == null) return "";
+        var s = String(val).trim();
+        if (!s || s === "-" || s.toLowerCase() === "none") return "";
+        return s;
+    }
+
+    var patientName = cleanNote(o.PATIENTNAME || o.ORDERBY) || "-";
+    var dob = o.DOB ? formatDateShort(o.DOB) : "-";
+    var age = cleanNote(o.AGE) || "-";
+    var mrn = cleanNote(o.MRN) || "-";
+    var passportNo = cleanNote(o.PASSPORTNO) || "-";
+
+    var rawIsolation = o.IS_ISOLATION !== undefined ? o.IS_ISOLATION : o.ISOLATION;
+    var normIsolation = rawIsolation == null ? "" : String(rawIsolation).trim().toLowerCase();
+    var isolation = "No";
+    if (rawIsolation === 1 || rawIsolation === "1" || rawIsolation === true || normIsolation === "yes" || normIsolation === "true") {
+        isolation = "Yes";
+    } else if (rawIsolation === 0 || rawIsolation === "0" || rawIsolation === false || normIsolation === "" || normIsolation === "no" || normIsolation === "false") {
+        isolation = "No";
+    } else {
+        isolation = String(rawIsolation).trim();
+    }
+
+    var dietType = cleanNote(o.DIETTYPE) || "-";
+    var dietaryNotes = cleanNote(o.DIETARYNOTES) || "-";
+
+    var medNote = cleanNote(o.MEDICALNOTES);
+    var allergyNote = cleanNote(o.ALLERGENS);
+    var combinedAllergies = [...new Set([medNote, allergyNote].filter(Boolean))];
+    var allergyText = combinedAllergies.length > 0 ? combinedAllergies.join(", ") : "-";
+
+    var remarksText = cleanNote(o.SPECIALINSTRUCTION) || "-";
+    var isDenied = (o.ISDENIED == 1 || o.ISDENIED === true || o.STATUS === "Denied");
+    var qtyStyle = isDenied ? "text-decoration: line-through; color: #dc2626;" : "color: #000;";
+    var deniedHtml = isDenied
+        ? `<div style="font-size: 11px; font-weight: 800; color: #dc2626; margin-top: 4px;">DENIED: ${h(o.DENIEDREASON || "No reason")}</div>`
+        : "";
+
     var html = `
-        <div style="border: 2.5px solid #1e293b; border-radius: 15px; padding: 25px; width: 360px; 
-                    margin: auto; font-family: 'Segoe UI', Tahoma, sans-serif; background: #fff;">
-            
-            <div style="font-size: 10px; font-weight: 800; color: #64748b; letter-spacing: 0.5px; margin-bottom: 5px;">
-                DIAL50 · ITEM STICKER
-            </div>
-            
-            <h1 style="font-size: 26px; font-weight: 900; margin: 0; color: #000; line-height: 1.2;">
-                ${o.QUANTITY}x ${o.ITEMNAME}
-            </h1>
-            
-            <div style="font-size: 14px; font-weight: 500; color: #64748b; margin-top: 2px; margin-bottom: 20px;">
-                ${o.MEALTYPE}
+        <div style="border: 2.5px solid #1e293b; border-radius: 15px; padding: 20px; width: 380px;
+                    margin: auto; font-family: 'Segoe UI', Tahoma, sans-serif; background: #fff; color: #111827;">
+
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px;">
+                <span style="font-size: 10px; font-weight: 800; color: #64748b; letter-spacing: 0.5px;">DIAL50 · ITEM STICKER</span>
+                <span style="font-size: 12px; font-weight: 800; color: #0f172a;">#${h(o.ORDERID)}</span>
             </div>
 
-            <div style="margin-top: 15px;">
-                <h2 style="font-size: 20px; font-weight: 700; color: #94a3b8; margin: 0;">
-                    ${o.ORDERBY || o.PATIENTNAME}
-                </h2>
-                <p style="font-size: 15px; font-weight: 600; color: #cbd5e1; margin: 2px 0 0 0;">
-                    Room ${o.ROOMNO}
-                </p>
+            <div style="margin-bottom: 12px;">
+                <h1 style="font-size: 22px; font-weight: 900; margin: 0; line-height: 1.2; ${qtyStyle}">
+                    ${h(o.QUANTITY)}x ${h(o.ITEMNAME)}
+                </h1>
+                <div style="font-size: 13px; font-weight: 600; color: #475569; margin-top: 2px;">
+                    ${h(o.MEALTYPE || "")}
+                </div>
+                ${deniedHtml}
             </div>
 
-            ${allergyHtml}
-
-            <div style="border-top: 1px dotted #e2e8f0; margin-top: 15px; padding-top: 8px; 
-                        font-size: 11px; font-weight: 600; color: #94a3b8;">
-                #${o.ORDERID}
-            </div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.45; border-top: 1px dashed #cbd5e1; padding-top: 8px;">
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700; width: 88px;">Patient</td>
+                    <td style="padding: 2px 4px; width: 8px;">:</td>
+                    <td style="padding: 2px 4px; font-weight: 800;" colspan="3">${h(patientName)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700;">Room</td>
+                    <td style="padding: 2px 4px;">:</td>
+                    <td style="padding: 2px 4px; font-weight: 700;">${h(o.ROOMNO || "-")}</td>
+                    <td style="padding: 2px 4px; font-weight: 700; text-align: right;">MRN</td>
+                    <td style="padding: 2px 4px;">: ${h(mrn)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700;">DOB</td>
+                    <td style="padding: 2px 4px;">:</td>
+                    <td style="padding: 2px 4px;">${h(dob)}</td>
+                    <td style="padding: 2px 4px; font-weight: 700; text-align: right;">Age</td>
+                    <td style="padding: 2px 4px;">: ${h(age)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700;">Passport No</td>
+                    <td style="padding: 2px 4px;">:</td>
+                    <td style="padding: 2px 4px;">${h(passportNo)}</td>
+                    <td style="padding: 2px 4px; font-weight: 700; text-align: right;">Isolation</td>
+                    <td style="padding: 2px 4px; font-weight: 700;">: ${h(isolation)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700;">Diet Type</td>
+                    <td style="padding: 2px 4px;">:</td>
+                    <td style="padding: 2px 4px;" colspan="3">${h(dietType)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700;">Dietary Notes</td>
+                    <td style="padding: 2px 4px;">:</td>
+                    <td style="padding: 2px 4px;" colspan="3">${h(dietaryNotes)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700;">Allergies</td>
+                    <td style="padding: 2px 4px;">:</td>
+                    <td style="padding: 2px 4px; color: #b91c1c; font-weight: 700;" colspan="3">${h(allergyText)}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 4px; font-weight: 700;">Remarks</td>
+                    <td style="padding: 2px 4px;">:</td>
+                    <td style="padding: 2px 4px;" colspan="3">${h(remarksText)}</td>
+                </tr>
+            </table>
         </div>`;
 
     openPrintWindow(html);
@@ -1443,7 +1876,12 @@ function resetStatusFilter() {
 }
 
 function toggleAccordion(el) {
-    $(el).next(".accordion-body").slideToggle(300);
+    var $body = $(el).next(".accordion-body");
+    if ($body.is(":visible")) {
+        $body.slideUp(300);
+    } else {
+        $body.css("display", "grid").hide().slideDown(300);
+    }
     $(el).find(".arrow").toggleClass("fa-chevron-down fa-chevron-up");
 }
 
@@ -1806,7 +2244,11 @@ function ReloadStationData(btn) {
     if (btn) btn.classList.add('spinning');
 
     try {
-        LoadMyStation();
+        if (currentTab === 'chefboard') {
+            LoadChefCookingBoard();
+        } else {
+            LoadMyStation();
+        }
         LoadNotifications();
         GetUnreadCount();
         ShowToast('Data refreshed', 'success');

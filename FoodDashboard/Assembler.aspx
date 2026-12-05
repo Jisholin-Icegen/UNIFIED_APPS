@@ -1,4 +1,4 @@
-<%@ Page Language="C#" AutoEventWireup="true" CodeFile="Assembler.aspx.cs" Inherits="FoodDashboard_Assembler" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="Assembler.aspx.cs" Inherits="FoodDashboard_Assembler" %>
 
 <html lang="en">
 
@@ -47,9 +47,7 @@
                 InitChangePassword();
                 LoadIncomingOrders();
                 InitAssemblerTabs();
-                //LoadIncomingOrders();
-
-                // Poll for live updates while the Incoming Orders tab is active
+                LoadPullMealDropdown();
                 setInterval(function () {
                     if (typeof currentAssemblerTab === "undefined" || currentAssemblerTab === "incoming") {
                         LoadIncomingOrders();
@@ -89,6 +87,11 @@
                     $("#active-filter-text").text(currentStatusFilter.charAt(0).toUpperCase() + currentStatusFilter.slice(1));
                     $("#filter-notification").removeClass("d-none");
                     renderDashboard();
+                });
+                $(document).on("change", "#ptMealFilter", function () {
+                    PullThawMeal = $(this).val() || "";
+                    PullThawMealName = PullThawMeal ? $(this).find("option:selected").text() : "";
+                    LoadPullThaw();
                 });
             });
 
@@ -506,7 +509,6 @@
                             </div>
                         </div>
 
-                        <!-- ===== TOP HEADER (reuses top-header/top-user-info/top-bell-wrap/top-logout-btn from style.css) ===== -->
                         <div class="top-header">
                             <div style="position: absolute; top: 12px; right: 30px; z-index: 1000;">
                                 <div style="background: white; padding: 6px 16px 6px 18px; border-radius: 40px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; gap: 12px;">
@@ -548,13 +550,22 @@
                             </div>
                         </div>
 
-                        <!-- ===== TABS ===== -->
                         <div class="assembler-tabs">
                             <div class="assembler-tab-item active" data-tab="incoming" onclick="SwitchAssemblerTab('incoming');">
                                 <h2>
                                     <img src="../images/Assembler/bell-school.png" class="incoming-icon" alt="Incoming Orders" />
                                     Incoming Orders
                                 </h2>
+                            </div>
+
+                            <div class="assembler-tab-item" data-tab="production" onclick="SwitchAssemblerTab('production');">
+                                <img src="../images/Assembler/production.png" class="tab-icon" alt="Production Planning" />
+                                <span>Production Planning</span>
+                            </div>
+
+                            <div class="assembler-tab-item" data-tab="Pull" onclick="SwitchAssemblerTab('Pull');">
+                                <img src="../images/Assembler/PullAndThaw.png" class="tab-icon" alt="Pull & Thaw" />
+                                <span>Pull & Thaw</span>
                             </div>
                             <div class="assembler-tab-item" data-tab="preorder" onclick="SwitchAssemblerTab('preorder');">
                                 <img src="../images/Assembler/cube.png" class="tab-icon" alt="Pre-order Sheets" />
@@ -567,7 +578,6 @@
                             </div>
                         </div>
 
-                        <!-- ===== TAB 1: Incoming Orders ===== -->
                         <div class="assembler-panel" id="panelIncoming">
                             <div class="assembler-section-head">
                                 <div>
@@ -638,7 +648,89 @@
                             </div>
                         </div>
 
-                        <!-- ===== TAB 2: Pre-order Sheets ===== -->
+                        <!-- PRODUCTION PLANNING PANEL -->
+                        <div class="assembler-panel production-planning-panel" id="panelProduction" style="display: none;">
+                            <div class="production-header">
+                                <div>
+                                    <h2>
+                                        <img src="../images/Assembler/production.png" class="production-title-icon" alt="Production Planning" />
+                                        Production Planning
+                                    </h2>
+                                    <p id="prodForecastSub">Forecast for today · 0 orders · 0 items to prepare</p>
+                                </div>
+                                <div class="production-header-actions">
+                                    <button type="button" class="production-print-btn" onclick="PrintProductionPlanningSheet();">
+                                        <img src="../images/Assembler/printer.png" class="aicon-sm" alt="Print" />
+                                        Print
+                                    </button>
+
+                                    <button type="button" class="production-refresh-btn" onclick="LoadServingDropdown();">
+                                        <img src="../images/Assembler/refresh.png" class="aicon-sm" alt="Refresh" />
+                                        Refresh
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="daily-capacity-card">
+                                <div class="capacity-heading">
+                                    <span>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -3px; margin-right: 6px;">
+                                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                                            <polyline points="17 6 23 6 23 12"></polyline>
+                                        </svg>
+                                        Daily Capacity
+                                    </span>
+                                    <span id="prodCapacityRatio">0/500</span>
+                                </div>
+
+                                <div class="capacity-progress">
+                                    <div class="capacity-progress-fill" id="prodCapacityFill" style="width: 0%;"></div>
+                                </div>
+
+                                <div class="capacity-footer">
+                                    <span id="prodCapacityPct">0% utilized</span>
+                                    <span id="prodCapacityStatus">0 active · 0 delivered</span>
+                                </div>
+                            </div>
+                            <div class="production-meal-grid" id="productionMealGrid">
+                            </div>
+                            <div class="station-workload-card" id="stationWorkloadCard" style="display: none;">
+                                <div class="station-workload-head">
+                                    <img src="../images/Assembler/fire.png" alt="Station Workload" />
+                                    <span>Station Workload</span>
+                                </div>
+                                <div class="station-workload-grid" id="stationWorkloadGrid"></div>
+                            </div>
+                            <div class="production-empty-state" id="productionEmptyState" style="display: none;">
+                                <img src="../images/Assembler/soup.png" style="width: 38px; height: 38px; opacity: 0.4; margin-bottom: 12px;" alt="No orders" />
+                                <h3>No orders for production yet</h3>
+                                <p>Orders will appear as patients place them</p>
+                            </div>
+                        </div>
+                        <!-- END PRODUCTION PLANNING PANEL -->
+                        <!-- PULL & THAW PANEL -->
+<div class="assembler-panel pull-thaw-panel" id="panelPull" style="display:none;">
+    <div class="pt-head">
+        <div>
+            <h2><img src="../images/Assembler/PullAndThaw.png" class="pt-title-icon" alt="" /> Pull &amp; Thaw Prep List</h2>
+            <p id="ptSub">0 items to prepare</p>
+        </div>
+        <div class="pt-actions">
+            <select id="ptMealFilter" class="pt-select"><option value="">All meals</option></select>
+            <button type="button" class="pt-btn" onclick="PrintPullThawSheet();">
+                <img src="../images/Assembler/printer.png" class="aicon-sm" alt="" /> Print
+            </button>
+            <button type="button" class="pt-btn pt-btn-icon" id="ptRefresh" title="Refresh">
+                <img src="../images/Assembler/refresh.png" class="aicon-sm" alt="Refresh" />
+            </button>
+        </div>
+    </div>
+    <div id="ptGroups"></div>
+    <div class="assembler-empty-state" id="ptEmptyState" style="display:none;">
+        <img src="../images/Assembler/PullAndThaw.png" class="empty-state-icon" alt="" />
+        <div class="empty-title">Nothing to pull or thaw</div>
+        <div class="empty-sub">Items will appear here once orders are placed.</div>
+    </div>
+</div>
                         <div class="assembler-panel" id="panelPreorder" style="display: none;">
 
                             <div class="assembler-section-head">
@@ -655,12 +747,10 @@
                                 </button>
                             </div>
 
-                            <!-- Colleague's script owns this — their loadPreOrderSheets() injects cards here -->
                             <div id="preorderCardsContainer"></div>
 
                         </div>
 
-                        <!-- Lock Batch Confirmation Modal -->
                         <div id="assemblerAlert" class="assembler-alert" style="display: none;"></div>
                         <div id="lockBatchModal">
                             <div class="modal-card">
@@ -672,7 +762,6 @@
                                 </div>
                             </div>
                         </div>
-                        <!-- ===== TAB 3: Assembly Pass ===== -->
                         <div class="assembler-panel" id="panelAssembly" style="display: none;">
                             <div class="assembler-section-head">
                                 <div>

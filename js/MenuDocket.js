@@ -87,7 +87,29 @@ function HideToast() {
         }, 400);
     }
 }
-
+function LoadMealTypes() {
+    var url = API_URL + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMEALTYPES"));
+    $.ajax({
+        url: url,
+        type: "GET",
+        dataType: "json",
+        success: function (res) {
+            var html = '<option value="">All sessions</option>';
+            if (res && res.length > 0) {
+                $.each(res, function (i, item) {
+                    var mealName = item.MEALTYPE || item.SERVINGNAME || item.NAME || '';
+                    if (mealName) {
+                        html += '<option value="' + escapeHtml(mealName) + '">' + escapeHtml(mealName) + '</option>';
+                    }
+                });
+            }
+            $('#ddlMealType').html(html);
+        },
+        error: function (xhr, status, error) {
+            console.log("Error loading meal types:", error);
+        }
+    });
+}
 function formatDate(date) {
     var year = date.getFullYear();
     var month = String(date.getMonth() + 1).padStart(2, '0');
@@ -141,10 +163,34 @@ function LoadDocketsSummary() {
     });
 }
 
+function LoadMealTypes() {
+    var url = API_URL + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMEALTYPES"));
+    $.ajax({
+        url: url,
+        type: "GET",
+        dataType: "json",
+        success: function (res) {
+            var html = '<option value="">All sessions</option>';
+            if (res && res.length > 0) {
+                $.each(res, function (i, item) {
+                    var mealName = item.CategoryName || '';
+                    if (mealName) {
+                        html += '<option value="' + escapeHtml(mealName) + '">' + escapeHtml(mealName) + '</option>';
+                    }
+                });
+            }
+            $('#ddlMealType').html(html);
+        },
+        error: function (xhr, status, error) {
+            console.log("Error loading meal types:", error);
+        }
+    });
+}
+
 function ShowLoadingDockets() {
     $("#tblDocketsBody").html(
         '<tr>' +
-        '<td colspan="8" style="text-align:center; padding:50px 20px; color:#9ca3af;">' +
+        '<td colspan="11" style="text-align:center; padding:50px 20px; color:#9ca3af;">' +
         '<div class="spinner-border" style="width: 40px; height: 40px; display: block; margin: 0 auto 12px; color: #2563eb;"></div>' +
         '<div style="font-size: 16px; font-weight: 500; color: #6b7280;">Loading dockets...</div>' +
         '</td>' +
@@ -156,12 +202,14 @@ function LoadDocketsList() {
     var OrderDate = $("#filterDate").val();
     var SearchText = $("#txtSearchDocket").val().trim();
     var Ward = $("#ddlWard").val();
+    var MealType = $("#ddlMealType").val();
 
     var url = API_URL + "Service/Service.aspx?Process=" +
         encodeURIComponent(Encrypt("GETDOCKETSLIST")) +
         "&ORDERDATE=" + encodeURIComponent(Encrypt(OrderDate)) +
         "&SEARCHTEXT=" + encodeURIComponent(Encrypt(SearchText)) +
-        "&WARD=" + encodeURIComponent(Encrypt(Ward));
+        "&WARD=" + encodeURIComponent(Encrypt(Ward)) +
+        "&MEALTYPE=" + encodeURIComponent(Encrypt(MealType));
 
     $.ajax({
         url: url,
@@ -172,11 +220,11 @@ function LoadDocketsList() {
 
             if (!res || res.length === 0) {
                 $("#tblDocketsBody").html(
-                    '<tr><td colspan="8" style="text-align:center;padding:30px 20px;background:#f9f9f9;">' +
+                    '<tr><td colspan="10" style="text-align:center;padding:30px 20px;background:#f9f9f9;">' +
                     '<div style="display:flex;flex-direction:column;align-items:center;">' +
                     '<img src="../images/MenuDockets.png" style="width:80px;height:80px;margin-bottom:12px;opacity:0.5;" />' +
                     '<h3 style="margin:0 0 4px 0;font-size:16px;font-weight:600;color:#888;">No dockets found</h3>' +
-                    '<p style="margin:0;font-size:13px;color:#aaa;">Try widening the date range or status filter.</p>' +
+                    '<p style="margin:0;font-size:13px;color:#aaa;">Try widening the date range or filter.</p>' +
                     '</div></td></tr>'
                 );
                 return;
@@ -187,36 +235,39 @@ function LoadDocketsList() {
             $.each(res, function (i, item) {
                 var status = (item.STATUS || "confirmed").toLowerCase();
                 var statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
-
                 var itemsHtml = "";
                 if (item.ITEMS) {
-                    var items = item.ITEMS.split(",");
-                    $.each(items, function (i, v) {
-                        if (v.trim() !== "") {
-                            itemsHtml += `<span class="chip-item">1x ${escapeHtml(v.trim())}</span>`;
-                        }
-                    });
+                    var qty = item.QUANTITY || 1;
+                    var itemName = escapeHtml(item.ITEMS.trim());
+                    var itemDesc = (item.ITEMDESCRIPTION || "").trim();
+
+                    itemsHtml = `
+                            <div style="max-width: 280px; white-space: normal; line-height: 1.4; font-size: 13px; color: #374151;">
+                                <strong style="color: #111827;">${qty > 1 ? qty + 'x ' : ''}${itemName}</strong>${itemDesc ? ` : <span>${escapeHtml(itemDesc)}</span>` : ''}
+                            </div>
+                        `;
                 }
 
                 var dietHtml = "";
-                var allergyHtml = "";
-
                 if (item.DIET) {
                     var diets = item.DIET.split(",");
-                    $.each(diets, function (i, v) {
+                    $.each(diets, function (idx, v) {
                         if (v.trim() !== "") {
                             dietHtml += `<span class="chip-diet">${escapeHtml(v.trim())}</span>`;
                         }
                     });
                 }
 
-                if (item.ALLERGIES) {
+                var allergyHtml = "";
+                if (item.ALLERGIES && item.ALLERGIES.trim() !== "" && item.ALLERGIES.trim().toLowerCase() !== "none") {
                     var allergies = item.ALLERGIES.split(",");
-                    $.each(allergies, function (i, v) {
+                    $.each(allergies, function (idx, v) {
                         if (v.trim() !== "") {
                             allergyHtml += `<span class="chip-allergy">${escapeHtml(v.trim())}</span>`;
                         }
                     });
+                } else {
+                    allergyHtml = `<span style="color:#6b7280;font-size:13px;">No</span>`;
                 }
 
                 var isPrinted = item.ISPRINTED == 1;
@@ -242,29 +293,41 @@ function LoadDocketsList() {
                 `;
 
                 html += `
-                    <tr class="docket-row">
-                        <td class="room-cell">${item.ROOM || ""}</td>
-                        <td>
-                            <div class="patient">${escapeHtml(item.PATIENT || "")}</div>
-                            <div class="order-id">#${escapeHtml(item.ORDERID || "")}</div>
-                        </td>
-                        <td>${escapeHtml(item.WARD || "")}</td>
-                        <td>${escapeHtml(item.MEAL || "")}</td>
-                        <td class="items-cell">${itemsHtml}</td>
-                        <td class="diet-cell">
-                            ${dietHtml ? `<div class="diet-row">${dietHtml}</div>` : ''}
-                            ${allergyHtml ? `<div class="allergy-row">${allergyHtml}</div>` : ''}
-                        </td>
-                        <td>
-                            <span class="status-pill ${status}">
-                                ${statusLabel}
-                            </span>
-                        </td>
-                        <td class="print-cell">
-                            ${printHtml}
-                        </td>
-                    </tr>
-                `;
+                        <tr class="docket-row">
+                            <td style="font-weight: 600; color: #374151;">${escapeHtml(item.MRNNO || "-")}</td>
+                            <td>
+                                <div class="patient">${escapeHtml(item.PATIENT || "")}</div>
+                                <div class="order-id" style="margin-top: 2px;">Passport No</div>
+                                <div class="order-id">${escapeHtml(item.PASSPORTNO || "-")}</div>
+                            </td>
+                            <td>${escapeHtml(item.WARD || "")}</td>
+                            <td class="room-cell">${escapeHtml(item.ROOM || "")}</td>
+                            <td class="items-cell">${itemsHtml}</td>
+                            <td>
+                                <div style="font-weight: 600; color: #1f2937; font-size: 13px;">${escapeHtml(item.MEALORDERDATE || "")}</div>
+                                <div style="font-size: 11px; color: #6b7280; margin-top: 2px;">Serve Session</div>
+                                <div style="font-weight: 600; color: #374151; font-size: 12px;">${escapeHtml(item.MEAL || "")}</div>
+                            </td>
+                            <td class="diet-cell">
+                                ${dietHtml ? `<div class="diet-row">${dietHtml}</div>` : '<span style="color:#9ca3af;">-</span>'}
+                            </td>
+                            <td class="allergy-cell">
+                                <div class="allergy-row">${allergyHtml}</div>
+                            </td>
+                            <td>
+                                <span class="status-pill ${status}">
+                                    ${statusLabel}
+                                </span>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600; color: #1f2937; font-size: 13px;">${escapeHtml(item.ORDEREDDATETIME || "")}</div>
+                                <div style="font-size: 11px; color: #6b7280; margin-top: 2px;">By: ${escapeHtml(item.ORDEREDBY || "System")}</div>
+                            </td>
+                            <td class="print-cell">
+                                ${printHtml}
+                            </td>
+                        </tr>
+                    `;
             });
 
             $("#tblDocketsBody").html(html);
@@ -272,7 +335,7 @@ function LoadDocketsList() {
         error: function (xhr, status, error) {
             console.log("Error loading dockets list:", error);
             $("#tblDocketsBody").html(
-                '<tr><td colspan="8" style="text-align:center;padding:30px;color:#888;">Error loading dockets</td></tr>'
+                '<tr><td colspan="10" style="text-align:center;padding:30px;color:#888;">Error loading dockets</td></tr>'
             );
         }
     });
@@ -309,9 +372,12 @@ function PrintNextUnprinted(event) {
     btn.prop('disabled', true);
     btn.html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="width: 16px; height: 16px; margin-right: 5px;"></span> Loading...');
 
+    var updatedBy = $('#hfUserName').val() || sessionStorage.getItem('NAME') || 'System';
+
     var url = API_URL + "Service/Service.aspx?Process=" +
         encodeURIComponent(Encrypt("PRINTNEXTUNPRINTED")) +
-        "&ORDERDATE=" + encodeURIComponent(Encrypt($("#filterDate").val()));
+        "&ORDERDATE=" + encodeURIComponent(Encrypt($("#filterDate").val())) +
+        "&UPDATEDBY=" + encodeURIComponent(Encrypt(updatedBy));
 
     $.ajax({
         url: url,
@@ -319,16 +385,14 @@ function PrintNextUnprinted(event) {
         dataType: "json",
         success: function (res) {
             btn.prop('disabled', false);
-            btn.html('<img src="../images/printer.png" alt="Print" style="width: 18px; height: 18px; object-fit: contain;" /> Print Next Unprinted');
+            btn.html('<img src="../images/printers.png" alt="Print" style="width: 18px; height: 18px; object-fit: contain;" /> Print Next Unprinted');
 
             if (res && res.length > 0 && res[0].RESULT === 'Success') {
                 var orderId = res[0].ORDERID || '';
                 UpdateDocketStatusInTable(orderId);
                 LoadDocketsSummary();
                 LoadDocketsList();
-                setTimeout(function () {
-                    FetchAndShowNextDocket(orderId);
-                }, 500);
+                FetchAndShowNextDocket(orderId);
             } else if (res && res.length > 0 && res[0].MESSAGE) {
                 ShowToast(res[0].MESSAGE, 'warning');
             } else {
@@ -337,7 +401,7 @@ function PrintNextUnprinted(event) {
         },
         error: function (xhr, status, error) {
             btn.prop('disabled', false);
-            btn.html('<img src="../images/printer.png" alt="Print" style="width: 18px; height: 18px; object-fit: contain;" /> Print Next Unprinted');
+            btn.html('<img src="../images/printers.png" alt="Print" style="width: 18px; height: 18px; object-fit: contain;" /> Print Next Unprinted');
             console.log("Error printing next unprinted:", error);
             ShowToast('Error printing docket', 'error');
         }
@@ -358,12 +422,9 @@ function FetchAndShowNextDocket(orderId) {
         url: url,
         type: "GET",
         dataType: "json",
-        success: function (res) {
-            if (res && res.length > 0) {
-                var data = res[0];
-                currentPrintOrderId = data.ORDERID || '';
-                OpenPrintPreview(data);
-                ShowToast('Docket loaded. Click Print to print.', 'success');
+        success: function (items) {
+            if (items && items.length > 0 && items[0].RESULT !== 'Error') {
+                RenderAndPrintKitchenDocket(items);
             } else {
                 ShowToast('No docket details found', 'error');
             }
@@ -375,33 +436,282 @@ function FetchAndShowNextDocket(orderId) {
     });
 }
 
+function RenderAndPrintKitchenDocket(items) {
+    if (!items || items.length === 0) return;
+
+    function h(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function formatDateShort(rawDate) {
+        if (!rawDate) return "-";
+        var d;
+        if (typeof rawDate === "string" && rawDate.indexOf("Date") !== -1) {
+            var ms = parseInt(rawDate.replace(/\/Date\((.*?)\)\//gi, "$1"), 10);
+            d = new Date(ms);
+        } else {
+            d = new Date(rawDate);
+        }
+        if (isNaN(d.getTime())) return String(rawDate);
+        var dd = String(d.getDate()).padStart(2, "0");
+        var mm = String(d.getMonth() + 1).padStart(2, "0");
+        var yyyy = d.getFullYear();
+        return dd + "/" + mm + "/" + yyyy;
+    }
+
+    function formatOrderedByDateTime(rawDate) {
+        if (!rawDate) return "";
+        var d;
+        if (typeof rawDate === "string" && rawDate.indexOf("Date") !== -1) {
+            var ms = parseInt(rawDate.replace(/\/Date\((.*?)\)\//gi, "$1"), 10);
+            d = new Date(ms);
+        } else {
+            d = new Date(rawDate);
+        }
+        if (isNaN(d.getTime())) return String(rawDate);
+        var dd = String(d.getDate()).padStart(2, "0");
+        var mm = String(d.getMonth() + 1).padStart(2, "0");
+        var yyyy = d.getFullYear();
+        var timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        return dd + "/" + mm + "/" + yyyy + ", " + timeStr;
+    }
+
+    function collectUniqueNotes(rows, fieldName) {
+        var list = rows
+            .map(function (x) { return x[fieldName] == null ? "" : String(x[fieldName]).trim(); })
+            .filter(function (v) { return v !== "" && v.toLowerCase() !== "none" && v !== "-"; });
+        return [...new Set(list)];
+    }
+
+    var o = items[0];
+
+    var servingDate = formatDateShort(o.SERVINGDATE || o.ORDERDATE || o.CREATEDON);
+    var patientName = o.PATIENT || o.PATIENTNAME || o.ORDERBY || "-";
+    var dob = (o.DOB != null && String(o.DOB).trim() !== "") ? formatDateShort(o.DOB) : "-";
+    var age = (o.AGE != null && String(o.AGE).trim() !== "") ? String(o.AGE) : "-";
+    var mrn = (o.MRN != null && String(o.MRN).trim() !== "") ? String(o.MRN).trim() : "-";
+    var passportNo = (o.PASSPORTNO != null && String(o.PASSPORTNO).trim() !== "") ? String(o.PASSPORTNO).trim() : "-";
+
+    var rawIsolation = o.IS_ISOLATION !== undefined ? o.IS_ISOLATION : o.ISOLATION;
+    var isolation = "No";
+    var normIsolation = rawIsolation == null ? "" : String(rawIsolation).trim().toLowerCase();
+
+    if (rawIsolation === 1 || rawIsolation === "1" || rawIsolation === true || normIsolation === "yes" || normIsolation === "true") {
+        isolation = "Yes";
+    } else if (rawIsolation === 0 || rawIsolation === "0" || rawIsolation === false || normIsolation === "" || normIsolation === "no" || normIsolation === "false") {
+        isolation = "No";
+    } else {
+        isolation = String(rawIsolation).trim();
+    }
+
+    var orderNo = o.ORDERNO || o.ORDERID || "-";
+
+    var wardRoomBed = [o.WARD, o.ROOMNO, o.BEDNO]
+        .map(function (v) { return v == null ? "" : String(v).trim(); })
+        .filter(Boolean)
+        .join(" : ") || "-";
+
+    var dietType = (o.DIETTYPE && String(o.DIETTYPE).trim() !== "") ? String(o.DIETTYPE) : "-";
+
+    var uniqueDietaryNotes = collectUniqueNotes(items, "DIETARYNOTES");
+    var dietaryNotesText = uniqueDietaryNotes.length > 0 ? uniqueDietaryNotes.join(" | ") : "-";
+
+    var uniqueMedicalNotes = collectUniqueNotes(items, "MEDICALNOTES");
+    var uniqueAllergies = collectUniqueNotes(items, "ALLERGENS");
+    var allergyNotesCombined = [...new Set(uniqueMedicalNotes.concat(uniqueAllergies))];
+    var allergyText = allergyNotesCombined.length > 0 ? allergyNotesCombined.join(", ") : "-";
+
+    var specialInstructionsList = collectUniqueNotes(items, "SPECIALINSTRUCTION");
+    var remarksText = specialInstructionsList.length > 0 ? specialInstructionsList.join(" | ") : "-";
+
+    var itemsHtml = items.map(function (item) {
+        var isDenied = (item.ISDENIED == 1 || item.ISDENIED === true || item.STATUS === "Denied");
+        var qty = item.QUANTITY || 1;
+        var itemName = item.ITEMNAME || item.ITEMS || "";
+
+        var strikeStyle = isDenied ? "text-decoration: line-through; color: #dc2626;" : "color: #111827;";
+        var deniedNote = isDenied
+            ? `<div style="font-size: 11px; font-weight: 700; color: #dc2626; margin-top: 2px;">DENIED: ${h(item.DENIEDREASON || "No reason")}</div>`
+            : "";
+
+        return `
+        <div style="margin-bottom: 10px; text-align: center;">
+            <div style="font-size: 15px; font-weight: 800; ${strikeStyle}">
+                ${h(qty)}x ${h(itemName)}
+            </div>
+            ${deniedNote}
+        </div>`;
+    }).join("");
+
+    var orderedByUser = o.ORDEREDBY || o.ORDERBY || sessionStorage.getItem("NAME") || "System";
+    var orderedByTime = formatOrderedByDateTime(o.CREATEDON || o.ORDERDATE);
+    var orderedByFull = orderedByTime ? (orderedByUser + ", " + orderedByTime) : orderedByUser;
+
+    var html = `
+        <div style="border: 2.5px solid #1e293b; border-radius: 15px; padding: 25px; width: 480px; margin: auto; font-family: 'Segoe UI', Tahoma, sans-serif; background: #fff; position: relative; color: #111827;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 15px;">
+                <div style="font-size: 11px; font-weight: 800; color: #64748b; letter-spacing: 0.5px;">DIAL50 · KITCHEN ORDER DOCKET</div>
+                <div style="text-align: right;">
+                    <div style="font-size: 10px; font-weight: 700; color: #64748b;">ORDER NO</div>
+                    <div style="font-size: 18px; font-weight: 900; color: #000;">#${h(orderNo)}</div>
+                </div>
+            </div>
+
+            <div style="font-size: 13px; line-height: 1.4;">
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px;">
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; width: 120px;">Serving Date</td>
+                        <td style="padding: 2px 4px; width: 10px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(servingDate)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Patient Name</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px; font-weight: 700;" colspan="3">${h(patientName)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">DOB</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;">${h(dob)}</td>
+                        <td style="padding: 2px 4px; font-weight: 700; text-align: right;">Age</td>
+                        <td style="padding: 2px 4px;">: ${h(age)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">MRN</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;">${h(mrn)}</td>
+                        <td style="padding: 2px 4px; font-weight: 700; text-align: right;">Isolation</td>
+                        <td style="padding: 2px 4px;">: ${h(isolation)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Passport No</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(passportNo)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Order No</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px; font-weight: 700;" colspan="3">${h(orderNo)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Ward: Room/Bed</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(wardRoomBed)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Diet Type</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(dietType)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Dietary Notes</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(dietaryNotesText)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; padding-top: 8px;">Allergy</td>
+                        <td style="padding: 2px 4px; padding-top: 8px;">:</td>
+                        <td style="padding: 2px 4px; padding-top: 8px;" colspan="3">${h(allergyText)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700;">Remarks</td>
+                        <td style="padding: 2px 4px;">:</td>
+                        <td style="padding: 2px 4px;" colspan="3">${h(remarksText)}</td>
+                    </tr>
+                </table>
+
+                <div style="border: 2px solid #111827; text-align: center; padding: 6px 10px; font-size: 20px; font-weight: 800; margin: 12px 0;">
+                    ${h(o.MEALTYPE || "")}
+                </div>
+
+                <div style="margin: 12px 0;">
+                    ${itemsHtml}
+                </div>
+
+                <div style="text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; margin: 14px 0;">
+                    ************** END OF ORDER **************
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse;">
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; width: 95px; vertical-align: top;">Remarks</td>
+                        <td style="padding: 2px 4px; width: 10px; vertical-align: top;">:</td>
+                        <td style="padding: 2px 4px; vertical-align: top;">${h(remarksText)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 2px 4px; font-weight: 700; vertical-align: top;">Ordered By</td>
+                        <td style="padding: 2px 4px; vertical-align: top;">:</td>
+                        <td style="padding: 2px 4px; vertical-align: top;">${h(orderedByFull)}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>`;
+
+    openPrintWindow(html);
+}
+function openPrintWindow(content) {
+    var w = 900;
+    var h = 800;
+    var left = (window.screen.width / 2) - (w / 2);
+    var top = (window.screen.height / 2) - (h / 2);
+    var printWindow = window.open('', '_blank',
+        'width=' + w + ',height=' + h + ',top=' + top + ',left=' + left + ',toolbars=no,scrollbars=yes,status=no,resizable=yes');
+
+    if (!printWindow) {
+        ShowToast('Browser blocked the print window. Please allow popups for this site.', 'warning');
+        return;
+    }
+
+    printWindow.document.write(`
+        <html>
+            <head>
+                <title>Print Preview</title>
+                <style>
+                    @media print {
+                        @page { margin: 0; }
+                        body { margin: 1.6cm; }
+                    }
+                    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+                </style>
+            </head>
+            <body>
+                ${content}
+                <script>
+                    window.onload = function() {
+                        window.print();
+                        window.onafterprint = function() {
+                            setTimeout(function() { window.close(); }, 0);
+                        };
+                    };
+                </script>
+            </body>
+        </html>
+    `);
+
+    printWindow.document.close();
+}
 function UpdateDocketStatusInTable(orderId) {
     if (!orderId) return;
 
-    var printContainer = $(`.print-container[data-orderid="${orderId}"]`);
+    var printContainers = $(`.print-container[data-orderid="${orderId}"]`);
 
-    if (printContainer.length) {
-        printContainer.html(`
+    if (printContainers.length) {
+        printContainers.html(`
             <div class="print-status">
                 <span class="status-printed" style="color: #16a34a; display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 13px;">
                     <img src="../images/tick-green.png" class="status-icon" style="filter: brightness(0) saturate(100%) invert(52%) sepia(58%) saturate(1529%) hue-rotate(102deg) brightness(96%) contrast(96%); width: 14px; height: 14px;"/> 
                     Printed
                 </span>
             </div>
-            <button class="print-btn" onclick="PrintSingleDocket('${orderId}')" style="background: none; border: none; cursor: pointer; padding: 4px; display: inline-flex; align-items: center;">
+            <button type="button" class="print-btn" onclick="PrintSingleDocket('${orderId}')" style="background: none; border: none; cursor: pointer; padding: 4px; display: inline-flex; align-items: center;">
                 <img src="../images/printer.png" style="width: 14px; height: 14px; object-fit: contain;"/>
             </button>
         `);
-    }
-
-    var row = $(`tr.docket-row:contains("#${orderId}")`);
-    if (row.length) {
-        var statusPill = row.find('.status-pill');
-        if (statusPill.length) {
-            statusPill.removeClass('confirmed pending placed preparing ready in-transit delivered');
-            statusPill.addClass('printed');
-            statusPill.text('Printed');
-        }
     }
 }
 
@@ -416,45 +726,46 @@ function PrintSingleDocket(OrderID) {
 
     if (btn.length > 0) {
         btn.prop('disabled', true);
-        btn.html('<img src="../images/printer.png" style="width: 14px; height: 14px; object-fit: contain;" /> Loading...');
     }
 
-    var url = API_URL + "Service/Service.aspx?Process=" +
+    var updatedBy = $('#hfUserName').val() || sessionStorage.getItem('NAME') || 'System';
+
+    var detailUrl = API_URL + "Service/Service.aspx?Process=" +
         encodeURIComponent(Encrypt("GETDOCKETDETAIL")) +
         "&ORDERID=" + encodeURIComponent(Encrypt(OrderID));
 
     $.ajax({
-        url: url,
+        url: detailUrl,
         type: "GET",
         dataType: "json",
-        success: function (res) {
-            if (res && res.length > 0) {
-                var data = res[0];
-                OpenPrintPreview(data);
-                var row = btn.closest('tr');
-                if (row.length) {
-                    var printContainer = row.find('.print-container');
-                    if (printContainer.length) {
-                        printContainer.html(`
-                            <div class="print-status">
-                                <span class="status-printed">
-                                    <img src="../images/tick-green.png" class="status-icon"/> Printed
-                                </span>
-                            </div>
-                            <button class="print-btn" onclick="PrintSingleDocket('${OrderID}')">
-                                <img src="../images/printer.png" style="width: 14px; height: 14px; object-fit: contain;"/>
-                            </button>
-                        `);
-                    }
-                }
-                ShowToast('Docket loaded successfully', 'success');
-            } else {
-                ShowToast('No docket details found', 'error');
-                if (btn.length > 0) {
-                    btn.prop('disabled', false);
-                    btn.html(originalContent);
-                }
+        success: function (items) {
+            if (btn.length > 0) {
+                btn.prop('disabled', false);
+                btn.html(originalContent);
             }
+
+            if (!items || items.length === 0 || items[0].RESULT === 'Error') {
+                ShowToast((items && items[0] && items[0].MESSAGE) || 'No docket details found', 'error');
+                return;
+            }
+
+            var printUrl = API_URL + "Service/Service.aspx?Process=" +
+                encodeURIComponent(Encrypt("PRINTDOCKET")) +
+                "&ORDERID=" + encodeURIComponent(Encrypt(OrderID)) +
+                "&UPDATEDBY=" + encodeURIComponent(Encrypt(updatedBy));
+
+            $.ajax({
+                url: printUrl,
+                type: "GET",
+                dataType: "json",
+                success: function () {
+                    UpdateDocketStatusInTable(OrderID);
+                    LoadDocketsSummary();
+                    LoadDocketsList();
+                }
+            });
+
+            RenderAndPrintKitchenDocket(items);
         },
         error: function (xhr, status, error) {
             console.log("Error loading docket:", error);
@@ -1133,9 +1444,12 @@ $(document).ready(function () {
     LoadDocketsSummary();
     LoadDocketsList();
     LoadWards();
+    LoadMealTypes();
     LoadDockNotifications();
     StartAutoRefresh();
-
+    $(document).on('change', '#ddlMealType', function () {
+        LoadDocketsList();
+    });
     $(document).on('keyup', '#txtSearchDocket', function () {
         LoadDocketsList();
     });

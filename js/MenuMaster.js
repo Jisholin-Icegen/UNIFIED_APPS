@@ -61,12 +61,18 @@ function GetUserRoleName() {
 }
 
 function buildMenuUrl(fields, action, id) {
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("INSERTUPDATEMENUITEM"));
-    $.each(fields || {}, function (k, v) {
-        url += "&" + k + "=" + encodeURIComponent(Encrypt(String(v == null ? '' : v)));
-    });
-    url += "&ACTION=" + encodeURIComponent(Encrypt(action)) +
-        "&ID=" + encodeURIComponent(Encrypt(String(id == null ? '' : id)));
+    var encProcess = Encrypt('INSERTUPDATEMENUITEM');
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(encProcess) +
+        "&ACTION=" + encodeURIComponent(Encrypt(action)) +
+        "&ID=" + encodeURIComponent(Encrypt(id || "0"));
+
+    if (fields) {
+        for (var key in fields) {
+            if (fields.hasOwnProperty(key)) {
+                url += "&" + key + "=" + encodeURIComponent(Encrypt(fields[key]));
+            }
+        }
+    }
     return url;
 }
 
@@ -505,6 +511,7 @@ function ConfirmDeleteMenu() {
 }
 
 function OpenNewMenuItem() {
+    initModalSelects();
     ClearMenuItem();
     $("#BasicModalHeader").text("New menu item");
     $("#btnCreateMenu").text("Save menu item");
@@ -512,14 +519,71 @@ function OpenNewMenuItem() {
 }
 
 function EditMenuType(ID) {
+    initModalSelects();
     ClearMenuItem();
     $("#hdnMenuId").val(ID);
     $("#BasicModalHeader").text("Edit menu item");
     $("#btnCreateMenu").text("Save changes");
     ShowModalPopUp(MODAL_ID);
     GetMenuTypeById(ID);
-}
 
+}
+function setSelectCaseInsensitive(selector, rawVal) {
+    var $el = $(selector);
+    if (!$el.length || rawVal == null || String(rawVal).trim() === '') return false;
+    var target = String(rawVal).trim().toLowerCase();
+    var matchedVal = null;
+
+    $el.find('option').each(function () {
+        var optVal = String($(this).val() || '').trim();
+        var optText = String($(this).text() || '').trim();
+        if (optVal.toLowerCase() === target || optText.toLowerCase() === target) {
+            matchedVal = optVal;
+            return false;
+        }
+    });
+
+    if (matchedVal !== null) {
+        $el.val(matchedVal);
+        if ($el[0] && $el[0].sumo) $el[0].sumo.reload();
+        return true;
+    }
+
+    console.warn("[EditMenuType] No matching <option> in " + selector + " for:", rawVal,
+        "| Available:", $el.find('option').map(function () { return this.value; }).get());
+    return false;
+}
+function setMultiNormalized(id, rawCsv, transformFn) {
+    var $el = $('#' + id);
+    if (!$el.length) return;
+    var wanted = splitCsv(rawCsv).map(function (v) {
+        return transformFn ? transformFn(v) : v;
+    });
+
+    var optionLookup = {};
+    $el.find('option').each(function () {
+        var v = String($(this).val() || '').trim();
+        optionLookup[v.toLowerCase()] = v;
+    });
+
+    var matched = [];
+    var unmatched = [];
+    wanted.forEach(function (w) {
+        var actual = optionLookup[String(w).toLowerCase()];
+        if (actual !== undefined) {
+            matched.push(actual);
+        } else {
+            unmatched.push(w);
+        }
+    });
+
+    if (unmatched.length > 0) {
+        console.warn("[EditMenuType] Unmatched values for #" + id + ":", unmatched,
+            "| Available:", Object.values(optionLookup));
+    }
+
+    setMulti(id, matched);
+}
 function splitCsv(v) {
     if (!v) return [];
     return String(v).split(',').map(function (x) { return $.trim(x); }).filter(function (x) { return x !== ''; });
@@ -528,57 +592,125 @@ function splitCsv(v) {
 function GetMenuTypeById(ID) {
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMENUTYPEBYID")) +
         "&ID=" + encodeURIComponent(Encrypt(ID));
+
+
     $.ajax({
         url: url,
         type: "GET",
         dataType: "json",
         success: function (res) {
-            if (!res || res.length == 0) return;
-            var item = res[0];
-            $("#txtMenuName").val(item.FOODNAME);
-            $("#txtDescription").val(item.DESCRIPTION);
-            $("#txtCalories").val(item.CALORIES || '');
-            $("#ddlDietaryType").val(item.DIETARYTYPE || '');
-            $("#txtPrice").val(item.PRICE || '');
+            var list = Array.isArray(res)
+                ? res
+                : (res && res.Tables && res.Tables[0] && res.Tables[0].Rows ? res.Tables[0].Rows : []);
+
+            if (!list || list.length === 0) {
+                console.warn("[GetMenuTypeById] No record returned for ID:", ID);
+                return;
+            }
+
+            var item = list[0];
+
+            $("#txtMenuName").val(item.FOODNAME || '');
+            $("#txtDescription").val(item.DESCRIPTION || '');
+            $("#txtCalories").val(item.CALORIES != null ? item.CALORIES : '');
+            $("#txtPrice").val(item.Price != null ? item.Price : '');
             $("#txtHISID").val(item.HISID || '');
-            $("#txtVendor").val(item.VENDOR || '');
-            $("#txtImageUrl").val(item.IMAGEPATH);
-            $("#chkActive").prop("checked", item.ISACTIVE == 1);
+            $("#txtVendor").val(item.Vendor || '');
+            $("#txtImageUrl").val(item.IMAGEPATH || '');
+            $("#txtProtein").val(item.Protein != null ? item.Protein : '');
+            $("#txtCarbs").val(item.Carbs != null ? item.Carbs : '');
+            $("#txtTotalFat").val(item.TotalFat != null ? item.TotalFat : '');
+            $("#txtSodium").val(item.Sodium != null ? item.Sodium : '');
+            $("#txtSugar").val(item.Sugar != null ? item.Sugar : '');
+            $("#txtIngredients").val(item.Ingredients || '');
+
+            // Checkboxes
+            $("#chkActive").prop("checked", item.ISACTIVE == 1 || item.ISACTIVE === true);
             $("#chkDefaultOrder").prop("checked", item.ISDEFAULTORDER === true || item.ISDEFAULTORDER == 1);
 
-            setTimeout(function () {
-                if (item.COUNTRYID) {
-                    $("#ddlModalCountry").val(item.COUNTRYID);
-                    if ($("#ddlModalCountry")[0] && $("#ddlModalCountry")[0].sumo) {
-                        $("#ddlModalCountry")[0].sumo.selectItem(String(item.COUNTRYID));
-                    }
+            // Dietary Type, Category & Day
+            var dietaryRaw = item.Dietary_Type || item.DIETARYTYPE || '';
+            var dietaryMapped = dietaryRaw
+                ? (DIETARY_MAP[String(dietaryRaw).toUpperCase().replace(/[\s-]+/g, '')] || dietaryRaw)
+                : '';
+            var dietaryBound = setSelectCaseInsensitive("#ddlDietaryType", dietaryMapped);
+            var categoryBound = item.CATEGORY ? setSelectCaseInsensitive("#ddlCategory", item.CATEGORY) : false;
+
+            var dayRaw = (item.DAY != null && item.DAY !== '') ? String(item.DAY).trim() : '0';
+            var dayVal = DAY_MAP[dayRaw.toUpperCase().replace(/\s+/g, '')] || dayRaw || '0';
+            $("#ddlDay").val(dayVal);
+
+            // Country dropdown
+            var countrySource = (item.COUNTRYID != null && String(item.COUNTRYID).trim() !== '')
+                ? String(item.COUNTRYID).trim()
+                : String(item.COUNTRY || '').trim();
+
+            var applyCountry = function (retries) {
+                var $country = $("#ddlModalCountry");
+                if ($country.find('option').length <= 1 && retries > 0) {
+                    setTimeout(function () { applyCountry(retries - 1); }, 150);
+                    return;
                 }
-            }, 150);
+                var resolvedId = (typeof resolveCountryId === 'function') ? resolveCountryId(countrySource) : countrySource;
+                var bound = false;
+                if (resolvedId && resolvedId !== '0') {
+                    bound = setSelectCaseInsensitive("#ddlModalCountry", resolvedId);
+                } else if (countrySource && countrySource !== '0') {
+                    bound = setSelectCaseInsensitive("#ddlModalCountry", countrySource);
+                }
+            };
+            applyCountry(10);
 
-            $("#txtProtein").val(item.PROTEIN || '');
-            $("#txtCarbs").val(item.CARBS || '');
-            $("#txtTotalFat").val(item.TOTALFAT || '');
-            $("#txtSodium").val(item.SODIUM || '');
-            $("#txtSugar").val(item.SUGAR || '');
-            $("#txtIngredients").val(item.INGREDIENTS || '');
-            $("#ddlCategory").val(item.CATEGORY || '');
-            $("#ddlDay").val(item.DAY != null && item.DAY !== '' ? String(item.DAY) : '0');
+            var servingCodes = splitCsv(item.SERVINGCODE || item.MEALTIMING || '');
+            var applyServings = function (retries) {
+                var $boxes = $("#servingTimingList input[type='checkbox']");
+                if ($boxes.length === 0 && retries > 0) {
+                    setTimeout(function () { applyServings(retries - 1); }, 150);
+                    return;
+                }
+                $boxes.prop("checked", false);
+                var matched = [];
+                var unmatched = [];
+                servingCodes.forEach(function (code) {
+                    var hit = false;
+                    $boxes.each(function () {
+                        if (String($(this).val()).trim().toLowerCase() === code.toLowerCase()) {
+                            $(this).prop("checked", true);
+                            hit = true;
+                        }
+                    });
+                    if (hit) matched.push(code);
+                    else unmatched.push(code);
+                });
 
-            $("#servingTimingList input[type='checkbox']").prop("checked", false);
-            $.each(splitCsv(item.SERVINGCODE), function (i, value) {
-                $("#servingTimingList input[value='" + value + "']").prop("checked", true);
-            });
+            };
+            applyServings(10);
 
-            setMulti('ddlAllowedDietTypes', splitCsv(item.ALLOWEDDIETTYPE));
-            setMulti('ddlAllergens', splitCsv(item.ALLERGENS).map(function (x) { return x.toLowerCase(); }));
-            setMulti('ddlFoodTags', splitCsv(item.TAGS).map(function (x) { return x.toLowerCase().replace(/\s+/g, '-'); }));
+            var applyMultiSelects = function (retries) {
+                var dietsReady = $("#ddlAllowedDietTypes option").length > 0;
+                var allergensReady = $("#ddlAllergens option").length > 0;
+                if ((!dietsReady || !allergensReady) && retries > 0) {
+                    setTimeout(function () { applyMultiSelects(retries - 1); }, 150);
+                    return;
+                }
+                initModalSelects();
+                setMultiNormalized('ddlAllowedDietTypes', item.ALLOWEDDIETTYPE);
+                setMultiNormalized('ddlAllergens', item.ALLERGENS);
+                setMultiNormalized('ddlFoodTags', item.TAGS, function (x) {
+                    return x.toLowerCase().replace(/\s+/g, '-');
+                });
+
+            };
+            applyMultiSelects(10);
         },
         error: function (xhr, status, error) {
-            console.log(error);
+            console.error("[GetMenuTypeById] AJAX Error:", status, error, xhr.responseText);
             alert("Failed to load menu item");
         }
     });
 }
+
+
 
 $(document).on('change', '#ddlCountryFilter', function () {
     LoadMenuTypes();
@@ -2856,17 +2988,17 @@ var MENU_EXCEL_COLUMN_MAP = {
 };
 
 var MENU_EXCEL_HEADERS = [
-    'MEALNAME', 'DESCRIPTION', 'SERVINGNAME', 'DIETTYPE', 'DIETARYTYPE', 'CATEGORY',
-    'ALLERGY', 'TAGS', 'FOOD_TAGS', 'IMAGENAME', 'DEFAULTORDER', 'ACTIVE',
-    'DAY', 'COUNTRY', 'CALORIES', 'PRICE', 'HIS_ID', 'VENDOR',
-    'PROTEIN', 'CARBS', 'TOTAL_FAT', 'SODIUM', 'SUGAR', 'INGREDIENTS'
+    "Name*", "Description", "Category", "Day", "ServingCode",
+    "AllowedDietType*", "DietaryType", "ImagePath", "IsActive",
+    "IsDefaultOrder", "Allergens", "Tags", "CountryId",
+    "Calories", "Price", "HISID", "Vendor", "Protein",
+    "Carbs", "TotalFat", "Sodium", "Sugar", "Ingredients"
 ];
 
 var MENU_EXCEL_SAMPLE = [
-    'Avocado Toast', 'Whole wheat toast with avocado', 'BREAKFAST', 'DM,CARD', 'VEG', '',
-    'gluten,eggs', 'high-fiber', 'low-fat', 'avocado.jpg', 'NO', 'YES',
-    'All Days', 'India', 105, 4.5, 'HIS1001', 'Fresh Foods',
-    3.4, 19.8, 1.6, 135, 0.4, 'whole wheat bread, avocado, olive oil'
+    "Avocado Toast", "Fresh avocado on whole wheat", "Breakfast", "0", "1,2",
+    "1,2", "VEG", "https://...", "1", "0", "1", "High Protein",
+    "1", "250", "5.50", "HIS123", "Vendor A", "8.5", "15.0", "5.0", "200", "2.0", "Bread, Avocado"
 ];
 
 var DAY_MAP = {
@@ -2911,32 +3043,244 @@ function triggerExcelImport() {
 function downloadImportTemplate() {
     var menu = document.getElementById('excelDropdownMenu');
     if (menu) menu.classList.remove('show');
+
     if (typeof ExcelJS === 'undefined') {
-        alert("Excel styling library (ExcelJS) is not loaded. Please add the script tag to your page.");
+        alert("Excel styling library (ExcelJS) is not loaded.");
         return;
     }
 
     var workbook = new ExcelJS.Workbook();
     var worksheet = workbook.addWorksheet('MenuTemplate');
-    var headerRow = worksheet.addRow(MENU_EXCEL_HEADERS);
+
+    var headers = [
+        "MEALNAME", "DESCRIPTION", "SERVINGNAME", "DIETTYPE", "DIETARYTYPE",
+        "CATEGORY", "ALLERGY", "TAGS", "FOOD_TAGS", "IMAGENAME",
+        "DEFAULTORDER", "ACTIVE", "DAY", "COUNTRY", "CALORIES",
+        "PRICE", "HIS_ID", "VENDOR", "PROTEIN", "CARBS",
+        "TOTAL_FAT", "SODIUM", "SUGAR", "INGREDIENTS"
+    ];
+
+    var sampleData = [
+        "Avocado Toast Test", "Whole wheat toast with avocado", "BREAKFAST", "DM,CARD", "VEG",
+        "Breakfast", "gluten,eggs", "high-fiber", "low-fat", "avocado.jpg",
+        "NO", "YES", "All Days", "1", "250",
+        "5.50", "HIS123", "Vendor A", "8.5", "15.0",
+        "5.0", "200", "2.0", "Bread, Avocado"
+    ];
+
+    var headerRow = worksheet.addRow(headers);
+    var sampleRow = worksheet.addRow(sampleData);
 
     headerRow.eachCell(function (cell) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF009688' } };
-        cell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
+        cell.font = { color: { argb: 'FFFFFFFF' }, bold: true }; 
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
     });
 
-    var sample = worksheet.addRow(MENU_EXCEL_SAMPLE);
-    sample.eachCell(function (cell) {
+    sampleRow.eachCell(function (cell) {
+        cell.font = { italic: true, color: { argb: 'FF6B7280' } }; 
+    });
+
+    worksheet.columns.forEach(function (column, i) {
+        column.width = headers[i].length > 12 ? headers[i].length + 5 : 15;
+    });
+
+    worksheet.getColumn(2).width = 35; 
+    worksheet.getColumn(24).width = 40;
+
+    worksheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+    workbook.xlsx.writeBuffer().then(function (buffer) {
+        var blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        var url = window.URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'MENU_MASTER_TEMPLATE.xlsx';
+        a.click();
+        window.URL.revokeObjectURL(url);
+    });
+}
+
+
+function cleanCsv(v) {
+    return String(v == null ? '' : v).split(/[,;]/).map(function (x) { return $.trim(x); }).filter(Boolean).join(',');
+}
+
+function handleExcelImport(event) {
+    var file = event.target.files[0];
+    if (!file) return;
+
+    ShowToast("Reading Excel file...", "info");
+
+    var reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            var data = new Uint8Array(e.target.result);
+            var workbook = XLSX.read(data, { type: 'array' });
+            var worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+            // Remove the header row (row 1)
+            var rows = jsonData.slice(1);
+
+            if (rows.length === 0) {
+                ShowToast("Excel file is empty.", "error");
+                return;
+            }
+
+            processExcelRows(rows);
+
+        } catch (err) {
+            console.error("Excel parse error:", err);
+            ShowToast("Error reading Excel file. Check format.", "error");
+        }
+    };
+    reader.readAsArrayBuffer(file);
+    event.target.value = '';
+}
+
+function processExcelRows(rows) {
+    var successCount = 0;
+    var failCount = 0;
+    var currentIndex = 0;
+
+    function insertNext() {
+        if (currentIndex >= rows.length) {
+            ShowToast(`Import complete: ${successCount} succeeded, ${failCount} failed.`, failCount > 0 ? "warning" : "success");
+            if (typeof LoadMenuTypes === 'function') LoadMenuTypes();
+            return;
+        }
+
+        var row = rows[currentIndex];
+        currentIndex++;
+
+        // Skip empty rows
+        if (!row || row.length === 0 || !row[0]) {
+            insertNext();
+            return;
+        }
+
+        // Map columns from the screenshot layout
+        var menuName = String(row[0] || "").trim();    // MEALNAME
+        var dietType = String(row[3] || "").trim();    // DIETTYPE
+        if (!menuName || !dietType) {
+            failCount++;
+            setTimeout(insertNext, 50);
+            return;
+        }
+
+        // Convert YES/NO to 1/0 for the API
+        var isActive = String(row[11] || "").toUpperCase() === "YES" ? "1" : "2";
+        var isDefault = String(row[10] || "").toUpperCase() === "YES" ? "1" : "0";
+
+        // Map Day text to number
+        var dayStr = String(row[12] || "All Days");
+        var dayMap = { "All Days": "0", "Monday": "1", "Tuesday": "2", "Wednesday": "3", "Thursday": "4", "Friday": "5", "Saturday": "6", "Sunday": "7" };
+        var dayVal = dayMap[dayStr] || "0";
+
+        // Convert Country name or ID
+        var countryVal = String(row[13] || "0");
+        if (isNaN(countryVal) && typeof COUNTRY_MAP !== 'undefined') {
+            countryVal = COUNTRY_MAP[countryVal.toLowerCase()] || "0";
+        }
+
+        var fields = {
+            FOODNAME: menuName,
+            DESCRIPTION: String(row[1] || "").trim(),
+            SERVINGCODE: String(row[2] || "").trim(),
+            ALLOWEDDIETTYPE: dietType,
+            DIETARYTYPE: String(row[4] || "").trim(),
+            CATEGORY: String(row[5] || "").trim(),
+            ALLERGENS: String(row[6] || "").trim().toLowerCase(),
+            TAGS: String(row[7] || "").trim().toLowerCase().replace(/\s+/g, '-'),
+            ISDEFAULTORDER: isDefault,
+            IMAGEPATH: String(row[9] || "").trim(),
+            ISACTIVE: isActive,
+            DAY: dayVal,
+            COUNTRYID: countryVal,
+            CALORIES: String(row[14] || "0").trim(),
+            PRICE: String(row[15] || "0").trim(),
+            HISID: String(row[16] || "").trim(),
+            VENDOR: String(row[17] || "").trim(),
+            PROTEIN: String(row[18] || "0").trim(),
+            CARBS: String(row[19] || "0").trim(),
+            TOTALFAT: String(row[20] || "0").trim(),
+            SODIUM: String(row[21] || "0").trim(),
+            SUGAR: String(row[22] || "0").trim(),
+            INGREDIENTS: String(row[23] || "").trim()
+        };
+
+        $.ajax({
+            url: buildMenuUrl(fields, "INSERT", "0"),
+            type: "GET",
+            dataType: "json",
+            success: function (res) {
+                var result = res && res[0] ? res[0].RESULT : "";
+                if (String(result).toUpperCase() == "TRUE") {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+                setTimeout(insertNext, 50);
+            },
+            error: function () {
+                failCount++;
+                setTimeout(insertNext, 50);
+            }
+        });
+    }
+
+    insertNext();
+}
+
+function downloadImportTemplate() {
+    var menu = document.getElementById('excelDropdownMenu');
+    if (menu) menu.classList.remove('show');
+
+    if (typeof ExcelJS === 'undefined') {
+        alert("Excel styling library (ExcelJS) is not loaded.");
+        return;
+    }
+
+    var workbook = new ExcelJS.Workbook();
+    var worksheet = workbook.addWorksheet('MenuTemplate');
+
+    var headers = [
+        "MEALNAME", "DESCRIPTION", "SERVINGNAME", "DIETTYPE", "DIETARYTYPE",
+        "CATEGORY", "ALLERGY", "TAGS", "FOOD_TAGS", "IMAGENAME",
+        "DEFAULTORDER", "ACTIVE", "DAY", "COUNTRY", "CALORIES",
+        "PRICE", "HIS_ID", "VENDOR", "PROTEIN", "CARBS",
+        "TOTAL_FAT", "SODIUM", "SUGAR", "INGREDIENTS"
+    ];
+
+    var sampleData = [
+        "Avocado Toast Test", "Whole wheat toast with avocado", "BREAKFAST", "DM,CARD", "VEG",
+        "Breakfast", "gluten,eggs", "high-fiber", "low-fat", "avocado.jpg",
+        "NO", "YES", "All Days", "1", "250",
+        "5.50", "HIS123", "Vendor A", "8.5", "15.0",
+        "5.0", "200", "2.0", "Bread, Avocado"
+    ];
+
+    var headerRow = worksheet.addRow(headers);
+    var sampleRow = worksheet.addRow(sampleData);
+
+    headerRow.eachCell(function (cell) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF009688' } }; // Teal
+        cell.font = { color: { argb: 'FFFFFFFF' }, bold: true }; // White Bold
+        cell.alignment = { vertical: 'middle', horizontal: 'center' }; // Centered
+    });
+
+    sampleRow.eachCell(function (cell) {
         cell.font = { italic: true, color: { argb: 'FF6B7280' } };
     });
 
-    worksheet.columns.forEach(function (column) { column.width = 20; });
-    worksheet.getColumn(2).width = 34;   // DESCRIPTION
+    worksheet.columns.forEach(function (column, index) {
+        column.width = headers[index].length > 12 ? headers[index].length + 5 : 15;
+    });
+    worksheet.getColumn(2).width = 35;   // DESCRIPTION
     worksheet.getColumn(24).width = 40;  // INGREDIENTS
     worksheet.views = [{ state: 'frozen', ySplit: 1 }];
 
-    // Notes sheet
     var notes = workbook.addWorksheet('Instructions');
     [
         ['Column', 'Required', 'Allowed values / notes'],
@@ -2954,8 +3298,9 @@ function downloadImportTemplate() {
         ['HIS_ID, VENDOR, INGREDIENTS, CATEGORY', 'no', 'Free text']
     ].forEach(function (r, i) {
         var row = notes.addRow(r);
-        if (i === 0) row.font = { bold: true };
+        if (i === 0) row.font = { bold: true, color: { argb: 'FF009688' } };
     });
+
     notes.columns = [{ width: 52 }, { width: 12 }, { width: 100 }];
 
     workbook.xlsx.writeBuffer().then(function (buffer) {
@@ -2967,100 +3312,6 @@ function downloadImportTemplate() {
         a.click();
         window.URL.revokeObjectURL(url);
     });
-}
-
-function cleanCsv(v) {
-    return String(v == null ? '' : v).split(/[,;]/).map(function (x) { return $.trim(x); }).filter(Boolean).join(',');
-}
-
-function handleExcelImport(evt) {
-    var file = evt.target.files && evt.target.files[0];
-    if (!file) return;
-
-    if (typeof XLSX === 'undefined') {
-        alert('Excel parser (SheetJS) is not loaded. Please refresh the page.');
-        return;
-    }
-
-    var btn = document.querySelector('.btn-import-excel');
-    if (btn) { btn.disabled = true; btn.dataset.oldText = btn.innerHTML; btn.innerHTML = 'Reading...'; }
-
-    var reader = new FileReader();
-    reader.onload = function (e) {
-        try {
-            var data = new Uint8Array(e.target.result);
-            var workbook = XLSX.read(data, { type: 'array', cellDates: true });
-            var sheet = workbook.Sheets[workbook.SheetNames[0]];
-            var rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
-
-            if (!rows || !rows.length) {
-                alert('The Excel file appears to be empty.');
-                restoreImportButton(btn);
-                return;
-            }
-
-            var normalized = [];
-            rows.forEach(function (rawRow) {
-                var out = {};
-                var hasValue = false;
-                Object.keys(rawRow).forEach(function (key) {
-                    var normKey = String(key).replace(/[^A-Za-z]/g, '').toUpperCase();
-                    var mapped = MENU_EXCEL_COLUMN_MAP[normKey];
-                    if (mapped) {
-                        out[mapped] = String(rawRow[key] == null ? '' : rawRow[key]).trim();
-                        if (out[mapped] !== '') hasValue = true;
-                    }
-                });
-                if (out.ImagePath && !/^https?:/i.test(out.ImagePath) && out.ImagePath.indexOf('../') !== 0) {
-                    out.ImagePath = '../images/menu/' + out.ImagePath;
-                }
-                if (hasValue) normalized.push(out);
-            });
-
-            var valid = [], errors = [];
-            normalized.forEach(function (row, idx) {
-                var lineNo = idx + 2;
-                var rowErrors = [];
-                if (!row.MenuName) rowErrors.push('MEALNAME missing');
-                if (!row.DietType) rowErrors.push('DIETTYPE missing');
-
-                ['Calories', 'Price', 'Protein', 'Carbs', 'TotalFat', 'Sodium', 'Sugar'].forEach(function (f) {
-                    if (row[f] && (isNaN(row[f]) || parseFloat(row[f]) < 0)) rowErrors.push(f.toUpperCase() + ' must be a number');
-                });
-
-                if (row.DietaryType && !DIETARY_MAP[row.DietaryType.toUpperCase().replace(/\s+/g, '')]) {
-                    rowErrors.push('DIETARYTYPE must be VEG / NONVEG / VEGAN');
-                }
-                if (row.Day && DAY_MAP[row.Day.toUpperCase().replace(/\s+/g, '')] === undefined) {
-                    rowErrors.push('DAY "' + row.Day + '" not recognised');
-                }
-
-                if (rowErrors.length) {
-                    errors.push('Row ' + lineNo + ': ' + rowErrors.join(', '));
-                } else {
-                    row._line = lineNo;
-                    valid.push(row);
-                }
-            });
-
-            if (errors.length) {
-                var msg = 'The following rows have problems and will be SKIPPED:\n\n' + errors.join('\n') + '\n\n';
-                msg += (valid.length ? valid.length + ' valid row(s) will be imported. Continue?' : 'No valid rows to import.');
-                if (!valid.length) { alert(msg); restoreImportButton(btn); return; }
-                if (!confirm(msg)) { restoreImportButton(btn); return; }
-            } else if (!confirm('Found ' + valid.length + ' menu item(s). Import now?')) {
-                restoreImportButton(btn);
-                return;
-            }
-
-            importMenuRowsSequentially(valid, btn);
-        } catch (err) {
-            console.error('Excel parse error:', err);
-            alert('Failed to read the Excel file: ' + err.message);
-            restoreImportButton(btn);
-        }
-    };
-    reader.readAsArrayBuffer(file);
 }
 
 function restoreImportButton(btn) {

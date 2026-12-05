@@ -1,35 +1,44 @@
-﻿
-function submitPatient() {
+﻿function submitPatient() {
     let isValid = true;
     $(".validation-message").remove();
 
-    var patientName = ($("#txtPatientName").val() || "").trim();
-    var country = ($("#ddlCountry").val() || "").trim();
-    var room = ($("#txtRoom").val() || "").trim();
-    var bed = ($("#txtBed").val() || "").trim();
-    var ward = ($("#ddlWard").val() || "").trim();
-    var doctor = ($("#txtDoctor").val() || "").trim();
-    var age = ($("#txtAge").val() || "").trim();
-    var gender = ($("#ddlGender").val() || "").trim();
-    var diet = ($("#ddlDietType").val() || "").trim();
-    var medicalNotes = ($("#txtMedicalNotes").val() || "").trim();
-    var dietaryNotes = ($("#txtDietaryNotes").val() || "").trim();
+    var patientName = (($("#txtPatientName").val() || "") + "").trim();
+    var country = (($("#ddlCountry").val() || "") + "").trim();
+    var room = (($("#txtRoom").val() || "") + "").trim();
+    var bed = (($("#txtBed").val() || "") + "").trim();
+    var ward = (($("#ddlWard").val() || "") + "").trim();
+    var doctor = (($("#txtDoctor").val() || "") + "").trim();
+    var mrn = (($("#txtMRN").val() || "") + "").trim();
+    var passportNo = (($("#txtPassportNo").val() || "") + "").trim();
+    var dob = (($("#txtDOB").val() || "") + "").trim();
+    var age = (($("#txtAge").val() || "") + "").trim();
+    var gender = (($("#ddlGender").val() || "") + "").trim();
+    var diet = (($("#ddlDietType").val() || "") + "").trim();
+    var medicalNotes = (($("#txtMedicalNotes").val() || "") + "").trim();
+    var dietaryNotes = (($("#txtDietaryNotes").val() || "") + "").trim();
 
+    var isActive = $("#chkIsActive").is(":checked") ? "1" : "0";
+    var isDischarged = $("#chkIsActive").is(":checked") ? "0" : "1";
     var isIsolation = $("#chkIsolation").is(":checked") ? "1" : "0";
-    var IsolationReason = ($("#txtIsolationReason").val() || "").trim();
+    var IsolationReason = (($("#txtIsolationReason").val() || "") + "").trim();
     var isUrgentDiet = $("#chkUrgentDiet").is(":checked") ? "1" : "0";
 
     var allergies = [];
     $(".allergy-pill.active").each(function () {
         var val = $(this).attr("data-value");
-        if (val !== "Others") {
-            allergies.push(val.replace("Custom:", ""));
+        if (val && val !== "Others") {
+            allergies.push(val.replace(/^Custom:/i, "").trim());
         }
     });
 
     if (patientName === "") {
         $("#txtPatientName").css("border-color", "#ef4444");
         showValidationMessage("txtPatientName", "Patient name is required.");
+        isValid = false;
+    }
+    if (mrn === "") {
+        $("#txtMRN").css("border-color", "#ef4444");
+        showValidationMessage("txtMRN", "MRN Number is required.");
         isValid = false;
     }
     if (country === "") {
@@ -58,12 +67,12 @@ function submitPatient() {
         isValid = false;
     }
 
-    var id = ($("#hdnPatientId").val() || "").trim();
+    var id = (($("#hdnPatientId").val() || "") + "").trim();
     var action = id ? "UPDATE" : "INSERT";
 
     if (!isValid) {
         setTimeout(function () {
-            $("#txtPatientName, #txtRoom, #txtDoctor").css("border-color", "#edf1f5");
+            $("#txtPatientName, #txtRoom, #txtDoctor, #txtMRN, #txtPassportNo").css("border-color", "#cbd5e1");
             $("#ddlDietType, #ddlWard, #ddlCountry").closest(".SumoSelect").css("border", "");
             $(".validation-message").fadeOut(300, function () { $(this).remove(); });
         }, 3000);
@@ -74,6 +83,9 @@ function submitPatient() {
     try {
         url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("INSERTUPDATEPATIENTDIETASSIGNMENT")) +
             "&PATIENTNAME=" + encodeURIComponent(Encrypt(patientName)) +
+            "&MRN=" + encodeURIComponent(Encrypt(mrn)) +
+            "&PASSPORTNO=" + encodeURIComponent(Encrypt(passportNo)) +
+            "&DOB=" + encodeURIComponent(Encrypt(dob)) +
             "&COUNTRYID=" + encodeURIComponent(Encrypt(country)) +
             "&ROOM=" + encodeURIComponent(Encrypt(room)) +
             "&BED=" + encodeURIComponent(Encrypt(bed)) +
@@ -88,6 +100,8 @@ function submitPatient() {
             "&ISISOLATION=" + encodeURIComponent(Encrypt(isIsolation)) +
             "&ISOLATIONREASON=" + encodeURIComponent(Encrypt(IsolationReason)) +
             "&ISURGENTDIET=" + encodeURIComponent(Encrypt(isUrgentDiet)) +
+            "&ISACTIVE=" + encodeURIComponent(Encrypt(isActive)) +
+            "&ISDISCHARGED=" + encodeURIComponent(Encrypt(isDischarged)) +
             "&ID=" + encodeURIComponent(Encrypt(id)) +
             "&ACTION=" + encodeURIComponent(Encrypt(action));
     } catch (e) {
@@ -102,7 +116,7 @@ function submitPatient() {
         success: function (res) {
             var result = res && res[0] ? res[0].RESULT : null;
             if (result && result.toUpperCase() === "TRUE") {
-                $('#LBLRequestResult').html('Patient "' + patientName + '" ' + (action == "UPDATE" ? 'updated' : 'added') + ' Successfully.');
+                $('#LBLRequestResult').html('Patient "' + escapeHtml(patientName) + '" ' + (action == "UPDATE" ? 'updated' : 'added') + ' Successfully.');
                 ShowModalPopUp('modalSuccess');
                 setTimeout(function () { HideModalPopUp('modalSuccess'); }, 2500);
                 HideModalPopUp('admitPatientModal');
@@ -117,26 +131,38 @@ function submitPatient() {
     });
 }
 
-
 var EXCEL_COLUMN_MAP = {
     'PATIENTNAME': 'patientName',
+    'FULLNAME': 'patientName',
+    'MRNNUMBER': 'mrn',
+    'MRN': 'mrn',
+    'PASSPORTNO': 'passportNo',
+    'PASSPORTNUMBER': 'passportNo',
+    'NRICPASSPORTNO': 'passportNo',
+    'DOB': 'dob',
+    'DATEOFBIRTH': 'dob',
+    'COUNTRY': 'country',
+    'COUNTRYID': 'country',
     'ROOMNUMBER': 'room',
+    'ROOM': 'room',
     'BED': 'bed',
     'WARD': 'ward',
     'DOCTORNAME': 'doctor',
+    'DOCTOR': 'doctor',
     'AGE': 'age',
     'GENDER': 'gender',
     'DIETTYPE': 'diet',
+    'INITIALDIETASSIGNMENT': 'diet',
     'ALLERGIES': 'allergies',
+    'KNOWNALLERGIES': 'allergies',
     'MEDICALNOTES': 'medicalNotes',
-    'DIETARYNOTES': 'dietaryNotes'
+    'DIETARYNOTES': 'dietaryNotes',
+    'ISISOLATION': 'isIsolation',
+    'ISOLATION': 'isIsolation',
+    'ISOLATIONREASON': 'isolationReason',
+    'ISURGENTDIET': 'isUrgentDiet',
+    'ISACTIVE': 'isActive'
 };
-
-function triggerExcelImport() {
-    var inp = document.getElementById('fileExcelImport');
-    inp.value = '';       
-    inp.click();
-}
 
 function handleExcelImport(evt) {
     var file = evt.target.files && evt.target.files[0];
@@ -169,7 +195,7 @@ function handleExcelImport(evt) {
                 var out = { _raw: rawRow };
                 var hasValue = false;
                 Object.keys(rawRow).forEach(function (key) {
-                    var normKey = String(key).replace(/[^A-Za-z]/g, '').toUpperCase();
+                    var normKey = String(key).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
                     var mapped = EXCEL_COLUMN_MAP[normKey];
                     if (mapped) {
                         out[mapped] = String(rawRow[key] == null ? '' : rawRow[key]).trim();
@@ -180,14 +206,14 @@ function handleExcelImport(evt) {
             });
 
             if (!normalized.length) {
-                alert('No recognisable patient rows found. Ensure your file has a header row with columns like PATIENTNAME, ROOMNUMBER, WARD, DOCTORNAME, DIETTYPE.');
+                alert('No recognisable patient rows found. Ensure your file has a header row with columns like PATIENTNAME, MRNNUMBER, ROOMNUMBER, WARD, DOCTORNAME, DIETTYPE.');
                 restoreImportButton(btn);
                 return;
             }
 
             var valid = [], errors = [];
             normalized.forEach(function (row, idx) {
-                var lineNo = idx + 2; 
+                var lineNo = idx + 2;
                 var rowErrors = [];
                 if (!row.patientName) rowErrors.push('PATIENTNAME missing');
                 if (!row.room) rowErrors.push('ROOMNUMBER missing');
@@ -223,7 +249,6 @@ function handleExcelImport(evt) {
 
             importPatientRowsSequentially(valid, btn);
         } catch (err) {
-            console.error('Excel parse error:', err);
             alert('Failed to read the Excel file: ' + err.message);
             restoreImportButton(btn);
         }
@@ -241,7 +266,6 @@ function restoreImportButton(btn) {
     if (btn.dataset.oldText) btn.innerHTML = btn.dataset.oldText;
 }
 
-
 function importPatientRowsSequentially(rows, btn) {
     var total = rows.length;
     var okCount = 0, failCount = 0, failedLines = [];
@@ -253,9 +277,6 @@ function importPatientRowsSequentially(rows, btn) {
             var msg;
             if (failCount === 0) {
                 msg = 'Imported <b>' + okCount + '</b> patient record(s) successfully.';
-            } else if (okCount === 0) {
-                msg = 'Import finished. <b>0</b> inserted, <b>' + failCount + '</b> failed.<br/>' +
-                    '<small>Failed row(s) at line: ' + failedLines.join(', ') + '</small>';
             } else {
                 msg = 'Import finished. <b>' + okCount + '</b> inserted, <b>' + failCount + '</b> failed.<br/>' +
                     '<small>Failed row(s) at line: ' + failedLines.join(', ') + '</small>';
@@ -277,8 +298,28 @@ function importPatientRowsSequentially(rows, btn) {
             allergiesCsv = row.allergies.split(/[;,|]/).map(function (s) { return s.trim(); }).filter(Boolean).join(',');
         }
 
+        if (!row.age && row.dob) {
+            var d = new Date(row.dob);
+            if (!isNaN(d.getTime())) {
+                var now = new Date();
+                var calcAge = now.getFullYear() - d.getFullYear();
+                var m = now.getMonth() - d.getMonth();
+                if (m < 0 || (m === 0 && now.getDate() < d.getDate())) calcAge--;
+                if (calcAge >= 0) row.age = String(calcAge);
+            }
+        }
+
+        var rowIsActive = (row.isActive === undefined || row.isActive === '' || row.isActive === '1' || String(row.isActive).toLowerCase() === 'true' || String(row.isActive).toLowerCase() === 'yes') ? '1' : '0';
+        var rowIsDischarged = rowIsActive === '1' ? '0' : '1';
+        var rowIsIsolation = (row.isIsolation === '1' || String(row.isIsolation).toLowerCase() === 'true' || String(row.isIsolation).toLowerCase() === 'yes') ? '1' : '0';
+        var rowIsUrgentDiet = (row.isUrgentDiet === '1' || String(row.isUrgentDiet).toLowerCase() === 'true' || String(row.isUrgentDiet).toLowerCase() === 'yes') ? '1' : '0';
+
         var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("INSERTUPDATEPATIENTDIETASSIGNMENT")) +
             "&PATIENTNAME=" + encodeURIComponent(Encrypt(row.patientName)) +
+            "&MRN=" + encodeURIComponent(Encrypt(row.mrn || '')) +
+            "&PASSPORTNO=" + encodeURIComponent(Encrypt(row.passportNo || '')) +
+            "&DOB=" + encodeURIComponent(Encrypt(row.dob || '')) +
+            "&COUNTRYID=" + encodeURIComponent(Encrypt(row.country || '')) +
             "&ROOM=" + encodeURIComponent(Encrypt(row.room)) +
             "&BED=" + encodeURIComponent(Encrypt(row.bed || '')) +
             "&WARD=" + encodeURIComponent(Encrypt(row.ward)) +
@@ -289,7 +330,12 @@ function importPatientRowsSequentially(rows, btn) {
             "&ALLERGIES=" + encodeURIComponent(Encrypt(allergiesCsv)) +
             "&MEDICALNOTES=" + encodeURIComponent(Encrypt(row.medicalNotes || '')) +
             "&DIETARYNOTES=" + encodeURIComponent(Encrypt(row.dietaryNotes || '')) +
-            "&ID=" + encodeURIComponent(Encrypt('')) +    
+            "&ISISOLATION=" + encodeURIComponent(Encrypt(rowIsIsolation)) +
+            "&ISOLATIONREASON=" + encodeURIComponent(Encrypt(row.isolationReason || '')) +
+            "&ISURGENTDIET=" + encodeURIComponent(Encrypt(rowIsUrgentDiet)) +
+            "&ISACTIVE=" + encodeURIComponent(Encrypt(rowIsActive)) +
+            "&ISDISCHARGED=" + encodeURIComponent(Encrypt(rowIsDischarged)) +
+            "&ID=" + encodeURIComponent(Encrypt('')) +
             "&ACTION=" + encodeURIComponent(Encrypt('INSERT'));
 
         $.ajax({
@@ -319,12 +365,10 @@ function importPatientRowsSequentially(rows, btn) {
     next();
 }
 
-
-
 function toggleExcelDropdown(e) {
     e.stopPropagation();
     var menu = document.getElementById('excelDropdownMenu');
-    menu.classList.toggle('show');
+    if (menu) menu.classList.toggle('show');
 }
 
 document.addEventListener('click', function (e) {
@@ -337,10 +381,13 @@ document.addEventListener('click', function (e) {
 });
 
 function triggerExcelImport() {
-    document.getElementById('excelDropdownMenu').classList.remove('show');
+    var menu = document.getElementById('excelDropdownMenu');
+    if (menu) menu.classList.remove('show');
     var inp = document.getElementById('fileExcelImport');
-    inp.value = ''; 
-    inp.click();
+    if (inp) {
+        inp.value = '';
+        inp.click();
+    }
 }
 
 function downloadImportTemplate() {
@@ -353,8 +400,25 @@ function downloadImportTemplate() {
     }
 
     var headers = [
-        'PATIENTNAME', 'ROOMNUMBER', 'BED', 'WARD', 'DOCTORNAME', 'AGE', 'GENDER',
-        'DIETTYPE', 'ALLERGIES', 'MEDICALNOTES', 'DIETARYNOTES'
+        'PATIENTNAME',
+        'MRNNUMBER',
+        'PASSPORTNO',
+        'DOB',
+        'COUNTRY',
+        'ROOMNUMBER',
+        'BED',
+        'WARD',
+        'DOCTORNAME',
+        'AGE',
+        'GENDER',
+        'DIETTYPE',
+        'ALLERGIES',
+        'MEDICALNOTES',
+        'DIETARYNOTES',
+        'ISISOLATION',
+        'ISOLATIONREASON',
+        'ISURGENTDIET',
+        'ISACTIVE'
     ];
 
     var workbook = new ExcelJS.Workbook();
@@ -364,7 +428,7 @@ function downloadImportTemplate() {
         cell.fill = {
             type: 'pattern',
             pattern: 'solid',
-            fgColor: { argb: 'FF009688' } 
+            fgColor: { argb: 'FF009688' }
         };
         cell.font = {
             color: { argb: 'FFFFFFFF' },
@@ -386,6 +450,33 @@ function downloadImportTemplate() {
     });
 }
 
+function refreshSumoSelect(selector, placeholderText, selectedValue) {
+    var $el = $(selector);
+    if (!$el.length) return;
+    var domEl = $el[0];
+    var cleanPlaceholder = placeholderText || "--select--";
+
+    if (!domEl.sumo) {
+        $el.SumoSelect({ placeholder: cleanPlaceholder });
+    }
+
+    if (selectedValue !== undefined && selectedValue !== null && String(selectedValue) !== "") {
+        $el.val(String(selectedValue));
+    } else {
+        $el.val("");
+    }
+
+    if (domEl.sumo) {
+        domEl.sumo.placeholder = cleanPlaceholder;
+        if ($el.find("option:first").length && $el.find("option:first").val() === "") {
+            $el.find("option:first").text(cleanPlaceholder);
+        }
+        domEl.sumo.reload();
+        if (selectedValue !== undefined && selectedValue !== null && String(selectedValue) !== "") {
+            domEl.sumo.selectItem(String(selectedValue));
+        }
+    }
+}
 
 function LoadDietTypeDropdown() {
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETDIETTYPEDROPDOWN"));
@@ -394,30 +485,57 @@ function LoadDietTypeDropdown() {
         type: "GET",
         dataType: "json",
         success: function (res) {
-
             $("#ddlDietType").empty();
             $("#ddlDietFilter").empty();
             $("#ddlNewDietType").empty();
-            $("#ddlDietType").append('<option value="">All Diet Types</option>');
-            $("#ddlDietFilter").append('<option value="">All diet type...</option>');
-            $("#ddlNewDietType").append('<option value="">All diet type...</option>');
-            $.each(res, function (i, item) {
-                $("#ddlDietType").append('<option value="' + item.NAME + '">' + item.CODE + ' · ' + item.NAME + '</option>');
-                $("#ddlDietFilter").append('<option value="' + item.NAME + '">' + item.NAME + ' (' + item.CODE + ')' + '</option>');
-                $("#ddlNewDietType").append('<option value="' + item.NAME + '">' + item.NAME + ' (' + item.CODE + ')' + '</option>');
+
+            $("#ddlDietType").append('<option value="">--select--</option>');
+            $("#ddlDietFilter").append('<option value="">--select--</option>');
+            $("#ddlNewDietType").append('<option value="">--select--</option>');
+
+            $.each(res || [], function (i, item) {
+                $("#ddlDietType").append('<option value="' + escapeHtml(item.NAME) + '">' + escapeHtml(item.CODE) + ' · ' + escapeHtml(item.NAME) + '</option>');
+                $("#ddlDietFilter").append('<option value="' + escapeHtml(item.NAME) + '">' + escapeHtml(item.NAME) + ' (' + escapeHtml(item.CODE) + ')' + '</option>');
+                $("#ddlNewDietType").append('<option value="' + escapeHtml(item.NAME) + '">' + escapeHtml(item.NAME) + ' (' + escapeHtml(item.CODE) + ')' + '</option>');
             });
-            if ($("#ddlDietType")[0].sumo) {
-                $("#ddlDietType")[0].sumo.reload();
-            }
-            if ($("#ddlDietFilter")[0].sumo) {
-                $("#ddlDietFilter")[0].sumo.reload();
-            }
-            if ($("#ddlNewDietType")[0].sumo) {
-                $("#ddlNewDietType")[0].sumo.reload();
-            }
+
+            refreshSumoSelect("#ddlDietType", "--select--", "");
+            refreshSumoSelect("#ddlDietFilter", "--select--", "");
+            refreshSumoSelect("#ddlNewDietType", "--select--", "");
         }
     });
 }
+
+function LoadAllergyFilterDropdown() {
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("ALLERGYMASTER")) +
+        "&ACTION=" + encodeURIComponent(Encrypt("GETLIST")) +
+        "&SEARCHTEXT=" + encodeURIComponent(Encrypt("")) +
+        "&SHOWINACTIVE=" + encodeURIComponent(Encrypt("0"));
+
+    $.ajax({
+        url: url,
+        type: "GET",
+        dataType: "json",
+        success: function (res) {
+            var ddl = $("#ddlAllergyFilter");
+            if (!ddl.length) return;
+            ddl.empty();
+            ddl.append('<option value="">--select--</option>');
+            var list = Array.isArray(res)
+                ? res
+                : (res && res.Tables && res.Tables[0] && res.Tables[0].Rows ? res.Tables[0].Rows : []);
+            $.each(list, function (i, item) {
+                var isActive = item.ISACTIVE === undefined || item.ISACTIVE === true || item.ISACTIVE == 1;
+                if (!isActive) return;
+                var allergyName = (item.AllergyName || item.ALLERGYNAME || item.NAME || "").trim();
+                if (!allergyName) return;
+                ddl.append('<option value="' + escapeHtml(allergyName) + '">' + escapeHtml(allergyName) + '</option>');
+            });
+            refreshSumoSelect("#ddlAllergyFilter", "--select--", "");
+        }
+    });
+}
+
 function SaveDiet() {
     var patientId = $("#hdnPatientId").val();
     var dietType = $("#ddlNewDietType").val();
@@ -428,29 +546,26 @@ function SaveDiet() {
     var isValid = true;
     $("#errDietType").text('');
     $("#errAssignedBy").text('');
-    $("#errDietType,#txtAssignedBy").removeClass("error-border");
-    if (dietType.length == 0) {
+    $("#ddlNewDietType").closest(".SumoSelect").removeClass("error-border");
+    $("#txtAssignedBy").removeClass("error-border");
+
+    if (!dietType || dietType.length === 0) {
         $("#ddlNewDietType").closest(".SumoSelect").addClass("error-border");
         $("#errDietType").text("Diet type is required");
         isValid = false;
     }
-    if (assignedby.length == 0) {
+    if (!assignedby || assignedby.length === 0) {
         $("#txtAssignedBy").addClass("error-border");
         $("#errAssignedBy").text("Assigned By is required");
-
         isValid = false;
     }
     if (!isValid) {
-
         setTimeout(function () {
             $("#ddlNewDietType").closest(".SumoSelect").removeClass("error-border");
             $("#txtAssignedBy").removeClass("error-border");
-
             $("#errDietType").text('');
             $("#errAssignedBy").text('');
-
         }, 3000);
-
         return false;
     }
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("ADDPATIENTDIET")) +
@@ -464,18 +579,14 @@ function SaveDiet() {
         type: "GET",
         dataType: "json",
         success: function (res) {
-
             if (res && res.length > 0 && res[0].RESULT == "TRUE") {
                 ShowToast("Diet Added Successfully");
                 $("#addDietPanel").slideUp();
-                $(".btn-add-diet").html(
-                    '<i class="fa fa-plus"></i> Add diet'
-                );
+                $(".btn-add-diet").html('<i class="fa fa-plus"></i>Add diet');
                 $("#txtDietNotes").val("");
                 $("#chkReplaceDiet").prop("checked", false);
                 LoadPatientDetails(patientId);
                 $("#patientDetailsModal").modal("show");
-
             }
         },
         error: function () {
@@ -483,15 +594,6 @@ function SaveDiet() {
         }
     });
 }
-
-
-
-//here fpr fasting 
-
-
-// ==========================================
-// FASTING SECTION LOGIC (CONSOLIDATED)
-// ==========================================
 
 var selectedFastingMenuIds = [];
 
@@ -501,10 +603,10 @@ function ToggleFastingPanel() {
 
     if (panel.is(":visible")) {
         panel.slideUp(200);
-        btn.html('<i class="fa fa-clock-o"></i> Manage Fasting');
+        btn.html('<i class="fa fa-clock-o"></i>Manage Fasting');
     } else {
         panel.slideDown(200);
-        btn.html('<i class="fa fa-times"></i> Close Fasting');
+        btn.html('<i class="fa fa-times"></i>Close Fasting');
         $("#npoOrderPanel").slideUp(200);
         $(".npo-box").show();
     }
@@ -526,7 +628,7 @@ function toggleManageFastingDateTime() {
 function toggleFastingMenuDropdown(event) {
     if (event) event.stopPropagation();
     var wrap = document.getElementById('fastingMenuMultiselect');
-    wrap.classList.toggle('open');
+    if (wrap) wrap.classList.toggle('open');
 }
 
 document.addEventListener('click', function (e) {
@@ -539,8 +641,9 @@ document.addEventListener('click', function (e) {
 function LoadFastingMenuDropdown() {
     var patientId = $("#hdnPatientId").val();
     var container = document.getElementById("fastingMenuOptions");
+    if (!container) return;
 
-    container.innerHTML = '<div style="padding: 10px; text-align: center; color: #94a3b8; font-size: 12px;"><i class="fa fa-spinner fa-spin"></i> Loading...</div>';
+    container.innerHTML = '<div class="multiselect-empty"><i class="fa fa-spinner fa-spin"></i> Loading...</div>';
 
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETFASTINGMENUITEMS")) +
         "&PATIENTID=" + encodeURIComponent(Encrypt(patientId));
@@ -554,22 +657,20 @@ function LoadFastingMenuDropdown() {
             if (res && res.length > 0) {
                 var html = '';
                 $.each(res, function (i, item) {
-                    var isChecked = selectedFastingMenuIds.includes(item.ID.toString()) ? "checked" : "";
-                    html += `
-                        <label class="multiselect-option">
-                            <input type="checkbox" value="${item.ID}" data-name="${item.FOODNAME}" ${isChecked} onchange="toggleFastingMenuItem(this)">
-                            <span>${item.FOODNAME}</span>
-                        </label>
-                    `;
+                    var isChecked = selectedFastingMenuIds.includes(String(item.ID)) ? "checked" : "";
+                    html += '<label class="multiselect-option">' +
+                        '<input type="checkbox" value="' + escapeHtml(String(item.ID)) + '" data-name="' + escapeHtml(item.FOODNAME || '') + '" ' + isChecked + ' onchange="toggleFastingMenuItem(this)">' +
+                        '<span>' + escapeHtml(item.FOODNAME || '') + '</span>' +
+                        '</label>';
                 });
                 container.innerHTML = html;
             } else {
-                container.innerHTML = '<div style="padding: 10px; text-align: center; color: #94a3b8; font-size: 12px;">No items available</div>';
+                container.innerHTML = '<div class="multiselect-empty">No items available</div>';
             }
             updateFastingMenuLabel();
         },
         error: function () {
-            container.innerHTML = '<div style="padding: 10px; text-align: center; color: red; font-size: 12px;">Error loading items</div>';
+            container.innerHTML = '<div class="multiselect-empty">Error loading items</div>';
         }
     });
 }
@@ -586,8 +687,9 @@ function toggleFastingMenuItem(checkbox) {
 
 function updateFastingMenuLabel() {
     var label = document.getElementById("fastingMenuLabel");
+    if (!label) return;
     if (selectedFastingMenuIds.length === 0) {
-        label.textContent = "Select fasting menus...";
+        label.textContent = "--select--";
         label.classList.add("placeholder");
     } else if (selectedFastingMenuIds.length === 1) {
         var firstCheckbox = document.querySelector('#fastingMenuOptions input[type="checkbox"]:checked');
@@ -601,24 +703,20 @@ function updateFastingMenuLabel() {
 
 function filterFastingMenuOptions() {
     var input = document.getElementById("txtSearchFastingMenu");
-    var filter = input.value.toLowerCase();
+    var filter = (input ? input.value : "").toLowerCase();
     var options = document.getElementById("fastingMenuOptions").getElementsByTagName("label");
 
     for (var i = 0; i < options.length; i++) {
         var txtValue = options[i].textContent || options[i].innerText;
-        if (txtValue.toLowerCase().indexOf(filter) > -1) {
-            options[i].style.display = "flex";
-        } else {
-            options[i].style.display = "none";
-        }
+        options[i].style.display = txtValue.toLowerCase().indexOf(filter) > -1 ? "flex" : "none";
     }
 }
 
 function SaveManageFasting() {
     var patientId = $("#hdnPatientId").val();
     var isFasting = $("#chkManageFasting").is(":checked") ? "1" : "0";
-    var fastStart = ($("#txtManageFastStart").val() || "").trim().replace("T", " ");
-    var fastEnd = ($("#txtManageFastEnd").val() || "").trim().replace("T", " ");
+    var fastStart = (($("#txtManageFastStart").val() || "") + "").trim().replace("T", " ");
+    var fastEnd = (($("#txtManageFastEnd").val() || "") + "").trim().replace("T", " ");
     var fastingMenuIds = selectedFastingMenuIds.join(',');
 
     if (isFasting === "1" && !fastStart) {
@@ -636,7 +734,7 @@ function SaveManageFasting() {
 
     var btn = $("#btnCancelFasting").next("button");
     var originalHtml = btn.html();
-    btn.html('<i class="fa fa-spinner fa-spin"></i> Saving...').prop("disabled", true);
+    btn.html('<i class="fa fa-spinner fa-spin"></i>Saving...').prop("disabled", true);
 
     $.ajax({
         url: url,
@@ -663,9 +761,7 @@ function SaveManageFasting() {
     });
 }
 
-
 function SaveNpoOrder() {
-
     var patientId = $("#hdnPatientId").val();
     var reason = $("#txtNpoReason").val();
     var startDate = $("#txtNpoStart").val();
@@ -674,7 +770,7 @@ function SaveNpoOrder() {
     var isValid = true;
     $(".npo-input").removeClass("error-border");
 
-    if (reason.trim() == "") {
+    if (reason.trim() === "") {
         $("#txtNpoReason").addClass("error-border");
         isValid = false;
     }
@@ -710,23 +806,13 @@ function SaveNpoOrder() {
             }
         },
         error: function () {
-
             alert("Ajax Error");
         }
-
     });
-
-}
-function ShowToast(message) {
-
-    $("#npoToastMessage").text(message);
-    $("#npoToast").fadeIn(300);
-    setTimeout(function () {$("#npoToast").fadeOut(300);}, 4000);
 }
 
 function LoadWardDropdown() {
-    var url = hurl +
-        "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETWARDDROPDOWN"));
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETWARDDROPDOWN"));
 
     $.ajax({
         url: url,
@@ -735,46 +821,59 @@ function LoadWardDropdown() {
         success: function (res) {
             $("#ddlWard").empty();
             $("#ddlWardFilter").empty();
-            $("#ddlWard").append('<option value="">Select Ward</option>');
-            $("#ddlWardFilter").append('<option value="">All Wards</option>');
-            $.each(res, function (i, item) {
+            $("#ddlWard").append('<option value="">--select--</option>');
+            $("#ddlWardFilter").append('<option value="">--select--</option>');
+            $.each(res || [], function (i, item) {
                 $("#ddlWard").append(
                     $('<option></option>').val(item.WARDNAME).text(item.WARDNAME)
                 );
-
                 $("#ddlWardFilter").append(
                     $('<option></option>').val(item.WARDNAME).text(item.WARDNAME)
                 );
             });
-            if ($("#ddlWard")[0].sumo) {
-                $("#ddlWard")[0].sumo.reload();
-            }
-            if ($("#ddlWardFilter")[0].sumo) {
-                $("#ddlWardFilter")[0].sumo.reload();
-            }
+            refreshSumoSelect("#ddlWard", "--select--", "");
+            refreshSumoSelect("#ddlWardFilter", "--select--", "");
         }
     });
 }
-function LoadPatientDietAssignments() {
 
-    var patientSearch = $("#txtSearchPatient").val();
-    var ward = $("#ddlWardFilter").val();
-    var doctor = $("#txtDoctorSearch").val();
-    var diet = $("#ddlDietFilter").val();
-    var status = $("#btnStatusFilter").attr("data-status");
+function ResetAllFilters() {
+    $("#txtSearchPatient").val("");
+    $("#txtAdmissionDateFilter").val("");
+
+    refreshSumoSelect("#ddlWardFilter", "--select--", "");
+    refreshSumoSelect("#ddlDietFilter", "--select--", "");
+    refreshSumoSelect("#ddlAllergyFilter", "--select--", "");
+    refreshSumoSelect("#ddlDischargeFilter", "--select--", "ALL");
+
+    LoadPatientDietAssignments();
+}
+
+function LoadPatientDietAssignments() {
+    var patientSearch = (($("#txtSearchPatient").val() || "") + "").trim();
+    var admissionDate = (($("#txtAdmissionDateFilter").val() || "") + "").trim();
+    var ward = $("#ddlWardFilter").val() || "";
+    var diet = $("#ddlDietFilter").val() || "";
+    var allergyFilter = (($("#ddlAllergyFilter").val() || "") + "").trim();
+    var dischargeFilter = (($("#ddlDischargeFilter").length ? ($("#ddlDischargeFilter").val() || "ALL") : "ALL") + "").toUpperCase();
+
+    var statusParam = "";
+    if (dischargeFilter === "NON_DISCHARGED") {
+        statusParam = "1";
+    } else if (dischargeFilter === "DISCHARGED") {
+        statusParam = "0";
+    }
+
     var assignedName = sessionStorage.getItem("NAME");
-    if (assignedName && assignedName.trim() !== "") {
-        $("#txtAssignedBy").val(assignedName);
-    }
-    else {
-        $("#txtAssignedBy").val("");
-    }
+    $("#txtAssignedBy").val(assignedName && assignedName.trim() !== "" ? assignedName : "");
+
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETPATIENTDIETASSIGNMENT")) +
         "&PATIENTNAME=" + (patientSearch ? encodeURIComponent(Encrypt(patientSearch)) : "") +
+        "&ADMISSIONDATE=" + (admissionDate ? encodeURIComponent(Encrypt(admissionDate)) : "") +
         "&WARD=" + (ward ? encodeURIComponent(Encrypt(ward)) : "") +
-        "&DOCTOR=" + (doctor ? encodeURIComponent(Encrypt(doctor)) : "") +
         "&DIETTYPE=" + (diet ? encodeURIComponent(Encrypt(diet)) : "") +
-        "&STATUS=" + (status ? encodeURIComponent(Encrypt(status.trim())) : "");
+        "&ALLERGY=" + (allergyFilter ? encodeURIComponent(Encrypt(allergyFilter)) : "") +
+        "&STATUS=" + (statusParam ? encodeURIComponent(Encrypt(statusParam)) : "");
 
     $.ajax({
         url: url,
@@ -782,95 +881,113 @@ function LoadPatientDietAssignments() {
         dataType: "json",
         success: function (data) {
             $("#tblPatientDietBody").empty();
-            if (data.length > 0) {
+            var list = Array.isArray(data) ? data : [];
+
+            var filtered = list.filter(function (item) {
+                var isActiveVal = (item.ISACTIVE === undefined || item.ISACTIVE === null)
+                    ? !(item.ISDISCHARGED == 1 || item.ISDISCHARGED === true)
+                    : (item.ISACTIVE == 1 || item.ISACTIVE === true);
+
+                if (dischargeFilter === "NON_DISCHARGED" && !isActiveVal) return false;
+                if (dischargeFilter === "DISCHARGED" && isActiveVal) return false;
+
+                if (admissionDate) {
+                    var parsedAdm = parseServerDate(item.ADMISSIONDATE || item.CREATEDDATE);
+                    if (!parsedAdm || getLocalDateString(parsedAdm) !== admissionDate) return false;
+                }
+
+                if (ward && String(item.WARD || "").toLowerCase() !== String(ward).toLowerCase()) {
+                    return false;
+                }
+
+                if (diet && String(item.DIETTYPE || "").toLowerCase().indexOf(String(diet).toLowerCase()) === -1) {
+                    return false;
+                }
+
+                if (allergyFilter) {
+                    var itemAllergies = String(item.ALLERGIES || "").toLowerCase();
+                    if (itemAllergies.indexOf(allergyFilter.toLowerCase()) === -1) return false;
+                }
+
+                if (patientSearch) {
+                    var q = patientSearch.toLowerCase();
+                    var pName = (item.PATIENTNAME || "").toLowerCase();
+                    var pMrn = (item.MRN || item.MRNNUMBER || "").toLowerCase();
+                    var pPass = (item.PASSPORTNO || item.PASSPORTNUMBER || "").toLowerCase();
+                    var pRoom = (item.ROOMNUMBER || "").toLowerCase();
+                    if (pName.indexOf(q) === -1 && pMrn.indexOf(q) === -1 && pPass.indexOf(q) === -1 && pRoom.indexOf(q) === -1) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            if (filtered.length > 0) {
                 $("#emptyDietMessage").hide();
-                $("#patientCountText").text(data.length + " of " + data.length + " patients");
-                $.each(data, function (i, item) {
-                    var admittedDate = formatDisplayDate(item.CREATEDDATE);
-                    var lastAssigned = formatDisplayDate(item.CREATEDDATE);
+                $("#patientCountText").text(filtered.length + " of " + list.length + " patients");
+                $.each(filtered, function (i, item) {
+                    var mrnVal = item.MRN || item.MRNNUMBER || "-";
+                    var passportVal = item.PASSPORTNO || item.PASSPORTNUMBER || "-";
+                    var dobVal = item.DOB ? formatDisplayDate(item.DOB) : "-";
+                    var ageVal = (item.AGE !== undefined && item.AGE !== null && String(item.AGE).trim() !== "") ? item.AGE : "-";
+                    var admittedDate = formatDisplayDate(item.ADMISSIONDATE || item.CREATEDDATE);
+                    var isActiveFlag = (item.ISACTIVE === undefined || item.ISACTIVE === null)
+                        ? !(item.ISDISCHARGED == 1 || item.ISDISCHARGED === true)
+                        : (item.ISACTIVE == 1 || item.ISACTIVE === true);
+                    var dischargedDisplay = isActiveFlag
+                        ? "<span class='status-pill status-pill-no'>No</span>"
+                        : "<span class='status-pill status-pill-yes'>Yes</span>";
+
                     var allergyHtml = "";
-                    if (
-                        item.ALLERGIES &&
-                        item.ALLERGIES.trim() !== "" &&
-                        item.ALLERGIES.toLowerCase() !== "none"
-                    ) {
+                    if (item.ALLERGIES && item.ALLERGIES.trim() !== "" && item.ALLERGIES.toLowerCase() !== "none") {
                         var allergyList = item.ALLERGIES.split(",");
                         $.each(allergyList, function (a, allergy) {
-                            allergyHtml += "<span class='allergy-badge'>" + allergy.trim() + "</span>";
-
+                            allergyHtml += "<span class='allergy-badge'>" + escapeHtml(allergy.trim()) + "</span>";
                         });
-                    }
-                    else {
+                    } else {
                         allergyHtml = "<span class='no-allergy'>None</span>";
                     }
 
-                    var row = "";
-                    row += "<tr class='patient-row' data-id='" + item.ID + "' " +
-                        "data-patient='" + item.PATIENTNAME + "' " +
-                        "data-room='" + item.ROOMNUMBER + "' " +
-                        "data-doctor='" + item.DOCTORNAME + "' " +
-                        "data-diet='" + item.DIETTYPE + "' " +
-                        "data-allergies='" + item.ALLERGIES + "' " +
-                        "data-notes='" + item.MEDICALNOTES + "'>";
-                    row += "<td class='room-text'>" + item.ROOMNUMBER + "</td>";
-                    row += "<td>";
+                    var row = "<tr class='patient-row' data-id='" + escapeHtml(String(item.ID)) + "'>" +
+                        "<td class='mrn-cell'>" + escapeHtml(mrnVal) + "</td>" +
+                        "<td class='nowrap-cell'>" + escapeHtml(passportVal) + "</td>" +
+                        "<td class='dob-cell'>" + escapeHtml(dobVal) + "</td>" +
+                        "<td class='nowrap-cell'>" + escapeHtml(String(ageVal)) + "</td>" +
+                        "<td class='room-text'>" + escapeHtml(item.ROOMNUMBER || '-') + "</td>" +
+                        "<td class='patient-cell'><div class='patient-name'>" + escapeHtml(item.PATIENTNAME || '') +
+                        ((item.NPO_FLAG == true || parseInt(item.NPO_FLAG, 10) === 1) ? "<span class='npo-table-badge'><i class='fa fa-exclamation-circle'></i>NPO</span>" : "") +
+                        "</div></td>" +
+                        "<td>" + escapeHtml(item.WARD || '-') + "</td>" +
+                        "<td class='nowrap-cell'>" + (item.CountryName ? escapeHtml(item.CountryName) : "<span class='no-allergy'>-</span>") + "</td>" +
+                        "<td class='nowrap-cell'>" + ((item.IS_ISOLATION == 1 || item.IS_ISOLATION === true)
+                            ? "<span class='isolation-yes'>Yes</span>"
+                            : "<span class='isolation-no'>No</span>") + "</td>" +
+                        "<td class='nowrap-cell'>" + escapeHtml(item.DOCTORNAME || '-') + "</td>" +
+                        "<td>";
 
-                    row += "<div class='patient-name'>";
-                    row += item.PATIENTNAME;
-                    if (item.NPO_FLAG == true || parseInt(item.NPO_FLAG) === 1) {
-                        row += "<span class='npo-table-badge'>";
-                        row += "<i class='fa fa-exclamation-circle'></i>";
-                        row += " NPO";
-                        row += "</span>";
-                    }
-
-                    row += "</div>";
-
-                    row += "<div class='admitted-date'>";
-                    row += "Admitted " + admittedDate;
-                    row += "</div>";
-
-                    row += "</td>";
-
-                    row += "<td>" + item.WARD + "</td>";
-
-                    var countryDisplay = item.CountryName ? item.CountryName : "<span style='color:#94a3b8;'>-</span>";
-                    row += "<td>" + countryDisplay + "</td>";
-
-                    var isIsolation = (item.IS_ISOLATION == 1 || item.IS_ISOLATION === true);
-                    var isolationDisplay = isIsolation
-                        ? "<span style='color:#ef4444; font-weight:bold;'>Yes</span>"
-                        : "<span style='color:#64748b;'>No</span>";
-                    row += "<td>" + isolationDisplay + "</td>";
-
-                    row += "<td>" + item.DOCTORNAME + "</td>";
-
-                    row += "<td>";
                     if (item.DIETTYPE) {
                         var diets = item.DIETTYPE.split(',');
-                        $.each(diets, function (i, diet) {
-                            row += "<span class='diet-badge'>";
-                            row += "<span class='diet-icon'>🥣</span>";
-                            row += diet.trim();
-                            row += "</span> ";
+                        $.each(diets, function (dIdx, dietName) {
+                            row += "<span class='diet-badge'><span class='diet-icon'>🥣</span>" + escapeHtml(dietName.trim()) + "</span> ";
                         });
                     }
 
-                    row += "</td>";
-                    row += "<td>" + allergyHtml + "</td>";
-                    row += "<td>" + item.MEDICALNOTES + "</td>";
-                    row += "<td>" + lastAssigned + "</td>";
-                    row += "<td>";
-                    row += "<div class='d-flex gap-2'>";
-                    row += "<button type='button' class='btn-manage' data-id='" + item.ID + "'>Manage</button>";
-                    row += "<button type='button' class='btn-manage btn-edit' onclick='EditPatient(" + item.ID + ")' title='Edit Patient'><i class='fa fa-pencil-alt'></i></button>";
-                    row += "</div>";
-                    row += "</td>";
-                    row += "</tr>";
+                    row += "</td>" +
+                        "<td class='allergy-cell'>" + allergyHtml + "</td>" +
+                        "<td class='notes-cell'>" + escapeHtml(item.MEDICALNOTES || '') + "</td>" +
+                        "<td class='dob-cell'>" + escapeHtml(admittedDate) + "</td>" +
+                        "<td class='nowrap-cell'>" + dischargedDisplay + "</td>" +
+                        "<td><div class='action-btn-group'>" +
+                        "<button type='button' class='btn-manage' data-id='" + escapeHtml(String(item.ID)) + "'>Manage</button>" +
+                        "<button type='button' class='btn-manage btn-edit' onclick='EditPatient(" + Number(item.ID) + ")' title='Edit Patient'><i class='fa fa-pencil-alt'></i></button>" +
+                        "</div></td>" +
+                        "</tr>";
+
                     $("#tblPatientDietBody").append(row);
                 });
-            }
-            else {
+            } else {
+                $("#patientCountText").text("0 of " + list.length + " patients");
                 $("#emptyDietMessage").show();
             }
         },
@@ -878,80 +995,42 @@ function LoadPatientDietAssignments() {
             console.log(error);
         }
     });
-
 }
 
-function ToggleStatusFilter() {
-
-    var btn = $("#btnStatusFilter");
-    var currentStatus = btn.attr("data-status");
-    if (currentStatus == "1") {
-        btn.attr("data-status", "");
-        btn.removeClass("active-mode");
-    }
-    else {
-        btn.attr("data-status", "1");
-        btn.addClass("active-mode");
-    }
-    LoadPatientDietAssignments();
-}
-
-$("#btnStatusFilter").on("click", function () {
-    if (statusFilter == "1") {
-        statusFilter = "";
-        $(this).removeClass("btn-active-selected");
-        $(this).text("All");
-    }
-    else {
-        statusFilter = "1";
-        $(this).addClass("btn-active-selected");
-        $(this).text("Active");
-    }
-    LoadPatientDietAssignments();
-
-});
 $(document).on("click", "#btnDietTab", function () {
     $("#btnClinicalTab").removeClass("active");
     $("#btnDietTab").addClass("active");
     $("#clinicalTabContent").hide();
     $("#dietTabContent").show();
 });
+
 $(document).on("click", "#btnClinicalTab", function () {
     $("#btnDietTab").removeClass("active");
     $("#btnClinicalTab").addClass("active");
     $("#dietTabContent").hide();
     $("#clinicalTabContent").show();
+});
 
-});
-$(document).on("click", ".btn-order-npo", function () {
-    $("#npoOrderPanel").slideDown(200);
-});
-$(document).on("click", "#btnCancelNpo", function () {
-    $("#npoOrderPanel").slideUp(200);
-});
 $(document).on("click", ".btn-order-npo", function () {
     $("#npoOrderPanel").slideDown(200);
     $(".npo-box").hide();
 });
+
 $(document).on("click", "#btnCancelNpo", function () {
     $("#npoOrderPanel").slideUp(200);
     $(".npo-box").show();
 });
 
 $(document).on("click", ".btn-manage", function () {
-
     var id = $(this).attr("data-id");
-
     LoadPatientDetails(id);
-
 });
+
 function OpenLiftNPOModal() {
-
     $("#txtLiftNpoNotes").val("");
-
     $("#liftNpoModal").modal("show");
-
 }
+
 function LiftNpoOrder() {
     var patientId = $("#hdnPatientId").val();
     var notes = $("#txtLiftNpoNotes").val();
@@ -979,6 +1058,7 @@ function LiftNpoOrder() {
         }
     });
 }
+
 function LoadPatientDetails(id) {
     $("#hdnPatientId").val(id);
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETPATIENTDETAILSBYID")) +
@@ -989,16 +1069,17 @@ function LoadPatientDetails(id) {
         type: "GET",
         dataType: "json",
         success: function (res) {
-            if (res.length > 0) {
+            if (res && res.length > 0) {
                 var item = res[0];
                 selectedFastingMenuIds = [];
-                document.getElementById('txtSearchFastingMenu').value = '';
+                var searchFastInput = document.getElementById('txtSearchFastingMenu');
+                if (searchFastInput) searchFastInput.value = '';
 
                 if (item.FASTING_MENU_ID) {
-                    selectedFastingMenuIds = item.FASTING_MENU_ID.toString().split(',').map(function (id) { return id.trim(); });
+                    selectedFastingMenuIds = item.FASTING_MENU_ID.toString().split(',').map(function (menuId) { return menuId.trim(); });
                 }
-                LoadFastingMenuDropdown(); 
-                if (item.IS_FASTING == true || parseInt(item.IS_FASTING) === 1) {
+                LoadFastingMenuDropdown();
+                if (item.IS_FASTING == true || parseInt(item.IS_FASTING, 10) === 1) {
                     $('#chkManageFasting').prop('checked', true);
                     $('#lblManageFastingStatus').text('Yes').css('color', '#00a86b');
                     $('#manageFastingDateTimeWrap').css('display', 'flex');
@@ -1021,23 +1102,26 @@ function LoadPatientDetails(id) {
                     $('#fastingStatusBadge').hide();
                 }
 
-                // Reset Fasting Panel state
                 $("#fastingPanel").hide();
-                $("#btnToggleFasting").html('<i class="fa fa-clock-o"></i> Manage Fasting');
+                $("#btnToggleFasting").html('<i class="fa fa-clock-o"></i>Manage Fasting');
 
-           
-                $("#popupPatientName").text(item.PATIENTNAME);
-                $("#popupRoomNo").text(item.ROOMNUMBER);
-                $("#popupDoctor").text(item.DOCTORNAME);
+                $("#popupPatientName").text(item.PATIENTNAME || '');
+                $("#popupRoomNo").text(item.ROOMNUMBER || '');
+                $("#popupDoctor").text(item.DOCTORNAME || '');
+                $("#popupMRN").text(item.MRN || item.MRNNUMBER || "-");
+                $("#popupPassportNo").text(item.PASSPORTNO || item.PASSPORTNUMBER || "-");
+                $("#popupDOB").text(item.DOB ? formatDisplayDate(item.DOB) : "-");
+                $("#popupAge").text((item.AGE !== undefined && item.AGE !== null && String(item.AGE).trim() !== "") ? item.AGE : "-");
 
                 if (item.ALLERGIES && item.ALLERGIES.trim() !== "" && item.ALLERGIES.toLowerCase() !== "none") {
-                    $("#popupAllergyWrap").html('<span class="patient-allergy-pill">' + item.ALLERGIES + '</span>');
+                    $("#popupAllergyWrap").html('<span class="patient-allergy-pill">' + escapeHtml(item.ALLERGIES) + '</span>');
                 } else {
                     $("#popupAllergyWrap").html("");
                 }
-                if (item.NPO_FLAG == true || parseInt(item.NPO_FLAG) === 1) {
-                    $("#npoBanner").show();
-                    $("#npoReasonText").html('<i class="fa fa-exclamation-triangle"></i>Reason: ' + item.NPO_REASON);
+
+                if (item.NPO_FLAG == true || parseInt(item.NPO_FLAG, 10) === 1) {
+                    $("#npoBanner").css("display", "flex");
+                    $("#npoReasonText").html('<i class="fa fa-exclamation-triangle"></i> Reason: ' + escapeHtml(item.NPO_REASON || ''));
                     $("#npoOrderTitle").text("NPO ORDERS (1 ACTIVE)");
                     var startTime = parseServerDate(item.NPO_STARTDATE);
                     var timeAgoText = "Just now";
@@ -1057,41 +1141,32 @@ function LoadPatientDetails(id) {
                         expiryText = " · Auto-expires " + datePart + ", " + timePart;
                     }
 
-                    var npoHtml = `
-                        <div class="npo-order-card">
-                            <div class="npo-card-header">
-                                <div class="npo-card-title">
-                                    <i class="fa fa-stop-circle" style="color: #ef4444; margin-right: 8px;"></i>
-                                    ${item.NPO_REASON}
-                                </div>
-                                <button class="btn-lift-npo" onclick="OpenLiftNPOModal()">Lift</button>
-                            </div>
-                            <div class="npo-time-info" style="font-size: 12px; color: #64748b; margin-top: 5px;">
-                                ${timeAgoText}${expiryText}
-                            </div>
-                            <div class="npo-created-by" style="font-size: 12px; color: #64748b; margin-top: 2px;">
-                                Ordered by <b>System Administrator</b> 
-                            </div>
-                        </div>`;
+                    var npoHtml = '<div class="npo-order-card">' +
+                        '<div class="npo-card-header">' +
+                        '<div class="npo-card-title"><i class="fa fa-stop-circle"></i>' + escapeHtml(item.NPO_REASON || '') + '</div>' +
+                        '<button type="button" class="btn-lift-npo" onclick="OpenLiftNPOModal()">Lift</button>' +
+                        '</div>' +
+                        '<div class="npo-time">' + escapeHtml(timeAgoText + expiryText) + '</div>' +
+                        '<div class="npo-created">Ordered by <b>System Administrator</b></div>' +
+                        '</div>';
 
                     $("#npoOrdersContainer").html(npoHtml);
                     $("#npoBox").hide();
-                }
-                else {
+                } else {
                     $("#npoBanner").hide();
                     $("#npoReasonText").text("");
                     $("#npoOrderTitle").text("NPO ORDERS (0 ACTIVE)");
                     $("#npoOrdersContainer").html("");
                     $("#npoBox").show();
-
                 }
+
                 var dietWrap = $("#popupDietWrap");
                 dietWrap.empty();
 
                 if (item.DIETTYPE && item.DIETTYPE.trim() !== "") {
                     var diets = item.DIETTYPE.split(',');
                     $(".section-title-row h5").text("CURRENT DIETS (" + diets.length + ")");
-                    $.each(diets, function (i, name) {
+                    $.each(diets, function (idx, name) {
                         name = name.trim();
                         if (name === "") return;
 
@@ -1107,41 +1182,42 @@ function LoadPatientDetails(id) {
                         else {
                             label = name.split(' ')[0].substring(0, 3).toUpperCase();
                         }
-                        var chipHtml = `
-                            <div class="diet-item-pill">
-                                <div class="diet-item-inner">
-                                    <span class="diet-item-icon">🥣</span>
-                                    <span class="diet-item-code">${label}</span>
-                                    <span class="diet-item-name">${name}</span>
-                                    <i class="fa fa-magic diet-item-sparkle"></i>
-                                </div>
-                                <button type="button" class="diet-item-remove" onclick="RemoveDiet('${name}')">&times;</button>
-                            </div>`;
+
+                        var safeAttrName = escapeHtml(name).replace(/'/g, "&#39;");
+                        var chipHtml = '<div class="diet-item-pill">' +
+                            '<div class="diet-item-inner">' +
+                            '<span class="diet-item-icon">🥣</span>' +
+                            '<span class="diet-item-code">' + escapeHtml(label) + '</span>' +
+                            '<span class="diet-item-name">' + escapeHtml(name) + '</span>' +
+                            '<i class="fa fa-magic diet-item-sparkle"></i>' +
+                            '</div>' +
+                            '<button type="button" class="diet-item-remove" onclick="RemoveDiet(\'' + safeAttrName + '\')">&times;</button>' +
+                            '</div>';
 
                         dietWrap.append(chipHtml);
                     });
                 } else {
                     $(".section-title-row h5").text("CURRENT DIETS (0)");
                 }
+
                 var historyHtml = "";
-                $.each(res, function (i, hItem) {
+                $.each(res, function (hIdx, hItem) {
                     var hName = hItem.DIETTYPE || "N/A";
                     var hLabel = hName.substring(0, 3).toUpperCase();
                     if (hName.toLowerCase().includes("vegetarian")) hLabel = "VEG";
 
-                    historyHtml += `
-                        <div class="diet-history-card">
-                            <div class="diet-history-top">
-                                <div class="diet-history-left">
-                                    <span class="diet-history-code">${hLabel}</span>
-                                    <span class="diet-history-title">${hName}</span>
-                                    <span class="diet-history-status">Active</span>
-                                </div>
-                                <div class="diet-history-date">${formatDisplayDateTime(hItem.CREATEDDATE)}</div>
-                            </div>
-                            <div class="diet-history-doctor">By Dr. ${hItem.DOCTORNAME}</div>
-                            ${hItem.MEDICALNOTES ? `<div class="diet-history-description">${hItem.MEDICALNOTES}</div>` : ""}
-                        </div>`;
+                    historyHtml += '<div class="diet-history-card">' +
+                        '<div class="diet-history-top">' +
+                        '<div class="diet-history-left">' +
+                        '<span class="diet-history-code">' + escapeHtml(hLabel) + '</span>' +
+                        '<span class="diet-history-title">' + escapeHtml(hName) + '</span>' +
+                        '<span class="diet-history-status">Active</span>' +
+                        '</div>' +
+                        '<div class="diet-history-date">' + escapeHtml(formatDisplayDateTime(hItem.CREATEDDATE)) + '</div>' +
+                        '</div>' +
+                        '<div class="diet-history-doctor">By Dr. ' + escapeHtml(hItem.DOCTORNAME || '') + '</div>' +
+                        (hItem.MEDICALNOTES ? '<div class="diet-history-note">' + escapeHtml(hItem.MEDICALNOTES) + '</div>' : '') +
+                        '</div>';
                 });
 
                 $("#popupDietHistory").html(historyHtml);
@@ -1151,91 +1227,76 @@ function LoadPatientDetails(id) {
         }
     });
 }
-function RemoveDiet(dietName) {
 
+function RemoveDiet(dietName) {
     var patientId = $("#hdnPatientId").val();
     var url = hurl + "Service/Service.aspx?Process=" +
         encodeURIComponent(Encrypt("REMOVEDIET")) +
         "&PATIENTID=" + encodeURIComponent(Encrypt(patientId)) +
         "&DIETTYPE=" + encodeURIComponent(Encrypt(dietName));
 
-
     $.ajax({
         url: url,
         type: "GET",
         dataType: "json",
-
         success: function (res) {
-
-            if (res.length > 0 && res[0].RESULT == "TRUE") {
+            if (res && res.length > 0 && res[0].RESULT == "TRUE") {
                 ShowToast("Diet Removed Successfully");
                 LoadPatientDetails(patientId);
             }
-
         },
-
         error: function () {
             alert("Error removing diet");
         }
-
     });
-
 }
+
 $(document).on("click", ".btn-add-diet", function () {
     var btn = $(this);
     if ($("#addDietPanel").is(":visible")) {
         $("#addDietPanel").slideUp(200);
-        btn.html('<i class="fa fa-plus"></i> Add diet');
+        btn.html('<i class="fa fa-plus"></i>Add diet');
     } else {
         $("#addDietPanel").slideDown(200);
-        btn.html('<i class="fa fa-times"></i> Close');
+        btn.html('<i class="fa fa-times"></i>Close');
     }
 });
 
 $(document).on("click", "#btnCancelDiet", function () {
     $("#addDietPanel").slideUp(200);
-    $(".btn-add-diet").html(
-        '<i class="fa fa-plus"></i> Add diet'
-    );
+    $(".btn-add-diet").html('<i class="fa fa-plus"></i>Add diet');
 });
+
 $(document).on("click", "#toggleDietHistory", function () {
     $("#popupDietHistory").slideToggle(200);
     $("#historyArrow").toggleClass("rotate");
 });
+
 function parseServerDate(dateString) {
-    if (!dateString)
-        return null;
+    if (!dateString) return null;
     var createdDate;
     if (dateString.indexOf("/Date(") >= 0) {
-        var timestamp = parseInt(
-            dateString.replace("/Date(", "").replace(")/", "")
-        );
+        var timestamp = parseInt(dateString.replace("/Date(", "").replace(")/", ""), 10);
         createdDate = new Date(timestamp);
-    }
-    else {
+    } else {
         createdDate = new Date(dateString.replace(" ", "T"));
     }
     return createdDate;
-
 }
-function formatDisplayDate(dateString) {
 
+function formatDisplayDate(dateString) {
     var createdDate = parseServerDate(dateString);
-    if (!createdDate || isNaN(createdDate.getTime()))
-        return "";
-    return createdDate.toLocaleDateString("en-US",
-        {
-            month: "short",
-            day: "numeric",
-            year: "numeric"
-        }
-    );
+    if (!createdDate || isNaN(createdDate.getTime())) return "";
+    return createdDate.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+    });
 }
 
 function formatDisplayDateTime(dateString) {
     var createdDate = parseServerDate(dateString);
-    if (!createdDate || isNaN(createdDate.getTime()))
-        return "";
+    if (!createdDate || isNaN(createdDate.getTime())) return "";
 
     var datePart = createdDate.toLocaleDateString("en-US", {
         month: "short",
@@ -1252,51 +1313,65 @@ function formatDisplayDateTime(dateString) {
     return datePart + " " + timePart;
 }
 
-
 function showValidationMessage(id, message) {
     var $element = $("#" + id);
     $element.next(".validation-message").remove();
     $element.closest(".SumoSelect").next(".validation-message").remove();
 
     if ($element.closest(".SumoSelect").length > 0) {
-        $element.closest(".SumoSelect").after('<div class="validation-message">' + message + '</div>');
+        $element.closest(".SumoSelect").after('<div class="validation-message">' + escapeHtml(message) + '</div>');
     } else {
-        $element.after('<div class="validation-message">' + message + '</div>');
+        $element.after('<div class="validation-message">' + escapeHtml(message) + '</div>');
     }
 }
-$(document).on("keyup change", "#txtPatientName", function () {
-    if ($(this).val().trim() !== "") {
-        $("#valPatientName").hide();
-        $(this).css({ "border-color": "#edf1f5", "box-shadow": "none" });
-        $(this).next(".validation-message").remove();
 
+$(document).on("keyup change", "#txtPatientName", function () {
+    var val = $(this).val();
+    if (val && String(val).trim() !== "") {
+        $(this).css({ "border-color": "#cbd5e1", "box-shadow": "none" });
+        $(this).next(".validation-message").remove();
     }
 });
+
+$(document).on("keyup change", "#txtMRN", function () {
+    var val = $(this).val();
+    if (val && String(val).trim() !== "") {
+        $("#valMRN").hide();
+        $(this).css({ "border-color": "#cbd5e1", "box-shadow": "none" });
+        $(this).next(".validation-message").remove();
+    }
+});
+
 $(document).on("keyup change", "#txtRoom", function () {
-    if ($(this).val().trim() !== "") {
+    var val = $(this).val();
+    if (val && String(val).trim() !== "") {
         $("#valRoom").hide();
-        $(this).css({ "border-color": "#edf1f5", "box-shadow": "none" });
+        $(this).css({ "border-color": "#cbd5e1", "box-shadow": "none" });
         $(this).next(".validation-message").remove();
     }
 });
+
 $(document).on("change", "#ddlWard", function () {
-    if ($(this).val().trim() !== "") {
+    var val = $(this).val();
+    if (val && String(val).trim() !== "") {
         $("#valWard").hide();
-        $(this).css({ "border-color": "#edf1f5", "box-shadow": "none" });
-        $(this).next(".validation-message").remove();
+        $(this).css({ "border-color": "#cbd5e1", "box-shadow": "none" });
+        $(this).closest(".SumoSelect").next(".validation-message").remove();
     }
 });
+
 $(document).on("keyup change", "#txtDoctor", function () {
-    if ($(this).val().trim() !== "") {
+    var val = $(this).val();
+    if (val && String(val).trim() !== "") {
         $("#valDoctor").hide();
-        $(this).css({ "border-color": "#edf1f5", "box-shadow": "none" });
+        $(this).css({ "border-color": "#cbd5e1", "box-shadow": "none" });
         $(this).next(".validation-message").remove();
     }
 });
 
 let selectedAllergies = [];
 
-$(document).on("click", ".allergy-pill", function (e) {
+$(document).on("click", ".allergy-pill", function () {
     let $this = $(this);
     let value = $this.attr("data-value");
 
@@ -1307,7 +1382,7 @@ $(document).on("click", ".allergy-pill", function (e) {
             $('#customAllergyTags').empty();
         } else {
             $this.addClass('active');
-            $('#customAllergyWrapper').slideDown(200);
+            $('#customAllergyWrapper').css('display', 'flex').hide().slideDown(200);
             setTimeout(function () {
                 $('#txtCustomAllergy').focus();
             }, 250);
@@ -1322,13 +1397,13 @@ $(document).on("click", ".allergy-pill", function (e) {
             selectedAllergies.push(value);
         }
     } else {
-        selectedAllergies = selectedAllergies.filter(x => x !== value);
+        selectedAllergies = selectedAllergies.filter(function (x) { return x !== value; });
     }
 });
 
 function AddCustomAllergyTag() {
     var $input = $("#txtCustomAllergy");
-    var val = ($input.val() || "").trim();
+    var val = (($input.val() || "") + "").trim();
     if (!val) return;
     var $existingMasterPill = $("#allergyPillsContainer .allergy-pill").filter(function () {
         return $(this).attr("id") !== "pillOthers" &&
@@ -1364,7 +1439,7 @@ function AddCustomAllergyTag() {
 
             var result = res && res[0] ? (res[0].RESULT || res[0].Status || "") : "";
             if (String(result).toUpperCase() === "TRUE" || String(result).toUpperCase() === "SUCCESS") {
-                var $pill = $("<span>", {"class": "allergy-pill active","attr": { "data-value": val }, "text": val});
+                var $pill = $("<span>", { "class": "allergy-pill active", "attr": { "data-value": val }, "text": val });
                 $pill.insertBefore($("#pillOthers"));
 
                 if (!selectedAllergies.includes(val)) {
@@ -1397,7 +1472,7 @@ function EditPatient(id) {
         type: "GET",
         dataType: "json",
         success: function (res) {
-            if (res.length > 0) {
+            if (res && res.length > 0) {
                 var item = res[0];
 
                 openAdmitPatientModal(item.COUNTRYID, item.ALLERGIES || "");
@@ -1405,41 +1480,37 @@ function EditPatient(id) {
                 $("#hdnPatientId").val(item.ID);
                 $(".custom-modal-header h2").text("Edit Patient Details");
 
-                $("#txtPatientName").val(item.PATIENTNAME);
-                $("#txtRoom").val(item.ROOMNUMBER);
+                $("#txtPatientName").val(item.PATIENTNAME || '');
+                $("#txtRoom").val(item.ROOMNUMBER || '');
                 $("#txtBed").val(item.BED || '');
-                $("#txtDoctor").val(item.DOCTORNAME);
+                $("#txtDoctor").val(item.DOCTORNAME || '');
                 $("#txtAge").val(item.AGE || '');
                 $("#txtMedicalNotes").val(item.MEDICALNOTES || '');
                 $("#txtDietaryNotes").val(item.DIETARYNOTES || '');
 
+                var isActiveFlag = (item.ISACTIVE === undefined || item.ISACTIVE === null)
+                    ? !(item.ISDISCHARGED == 1 || item.ISDISCHARGED === true)
+                    : (item.ISACTIVE == 1 || item.ISACTIVE === true);
+                $("#chkIsActive").prop("checked", isActiveFlag).trigger('change');
+
                 setTimeout(function () {
-                    if (item.WARD) {
-                        var wardVal = String(item.WARD);
-                        $("#ddlWard").val(wardVal);
-                        if ($("#ddlWard")[0] && $("#ddlWard")[0].sumo) {
-                            $("#ddlWard")[0].sumo.selectItem(wardVal);
+                    $("#txtMRN").val(item.MRN || item.MRNNUMBER || '');
+                    $("#txtPassportNo").val(item.PASSPORTNO || item.PASSPORTNUMBER || '');
+                    if (item.DOB) {
+                        var parsedDob = parseServerDate(item.DOB);
+                        if (parsedDob && !isNaN(parsedDob.getTime())) {
+                            $("#txtDOB").val(getLocalDateString(parsedDob));
                         }
+                    } else {
+                        $("#txtDOB").val('');
                     }
 
-                    if (item.GENDER) {
-                        var genderVal = String(item.GENDER);
-                        $("#ddlGender").val(genderVal);
-                        if ($("#ddlGender")[0] && $("#ddlGender")[0].sumo) {
-                            $("#ddlGender")[0].sumo.selectItem(genderVal);
-                        }
-                    }
+                    refreshSumoSelect("#ddlWard", "--select--", item.WARD ? String(item.WARD) : "");
+                    refreshSumoSelect("#ddlGender", "--select--", item.GENDER ? String(item.GENDER) : "");
+                    refreshSumoSelect("#ddlDietType", "--select--", item.DIETTYPE ? String(item.DIETTYPE) : "");
+                }, 60);
 
-                    if (item.DIETTYPE) {
-                        var dietVal = String(item.DIETTYPE);
-                        $("#ddlDietType").val(dietVal);
-                        if ($("#ddlDietType")[0] && $("#ddlDietType")[0].sumo) {
-                            $("#ddlDietType")[0].sumo.selectItem(dietVal);
-                        }
-                    }
-                }, 50);
-
-                if (item.IS_ISOLATION == 1 || item.IS_ISOLATION == true) {
+                if (item.IS_ISOLATION == 1 || item.IS_ISOLATION === true) {
                     $("#chkIsolation").prop("checked", true).trigger('change');
                     $("#txtIsolationReason").val(item.ISOLATIONREASON || '');
                 } else {
@@ -1485,10 +1556,16 @@ function RenderNotifications(notifications) {
             var iconClass = (item.NOTIFICATION_TYPE || 'info').toLowerCase();
             var icon = getNotificationIcon(iconClass);
             var notificationId = item.NOTIFICATION_ID || item.ID || i;
-            html += '<div class="notification-item' + (isRead ? ' read' : ' unread') + '" data-id="' + notificationId + '" style="display:flex;align-items:flex-start;gap:12px;padding:12px 18px;cursor:pointer;transition:all 0.2s;border-bottom:1px solid #f8fafc;position:relative;' + (!isRead ? 'background:#f0f7ff;border-left:3px solid #3b82f6;' : '') + '"><div class="notification-icon ' + iconClass + '" style="width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:' + getIconBackground(iconClass) + ';border:none;"><img src="' + icon + '" alt="' + iconClass + '" style="width:20px;height:20px;object-fit:contain;"></div><div class="notification-content" style="flex:1;min-width:0;"><div class="notification-text"><h4 style="font-size:13px;font-weight:600;color:#0f172a;margin:0 0 2px 0;">' + escapeHtml(item.NOTIFICATION_HEADER || '') + '</h4><p style="font-size:13px;color:#6b7280;margin:0;line-height:1.4;">' + escapeHtml(item.NOTIFICATION_MESSAGE || '') + '</p></div><div class="notification-time" style="font-size:11px;color:#9ca3af;margin-top:4px;">' + escapeHtml(item.TIME_AGO || '') + '</div></div>' + (!isRead ? '<span class="unread-dot" style="width:8px;height:8px;background:#3b82f6;border-radius:50%;flex-shrink:0;margin-top:4px;"></span>' : '') + '</div>';
+            html += '<div class="notification-item' + (isRead ? ' read' : ' unread') + '" data-id="' + escapeHtml(String(notificationId)) + '">' +
+                '<div class="notification-icon ' + escapeHtml(iconClass) + '"><img src="' + escapeHtml(icon) + '" alt="' + escapeHtml(iconClass) + '"></div>' +
+                '<div class="notification-content"><div class="notification-text">' +
+                '<h4>' + escapeHtml(item.NOTIFICATION_HEADER || '') + '</h4>' +
+                '<p>' + escapeHtml(item.NOTIFICATION_MESSAGE || '') + '</p></div>' +
+                '<div class="notification-time">' + escapeHtml(item.TIME_AGO || '') + '</div></div>' +
+                (!isRead ? '<span class="unread-dot"></span>' : '') + '</div>';
         });
     } else {
-        html = '<div class="notification-item" style="text-align:center;color:#888;padding:20px;">No new notifications</div>';
+        html = '<div class="notification-item notification-empty">No new notifications</div>';
     }
     $('#notificationList').html(html);
     $('#notificationCount').text(unreadCount);
@@ -1512,14 +1589,14 @@ $(document).on('click', '.notification-item.unread[data-id]', function () {
     MarkNotificationAsRead(id);
     setTimeout(function () {
         $this.remove();
-        var currentCount = parseInt($('#notificationCount').text()) || 0;
+        var currentCount = parseInt($('#notificationCount').text(), 10) || 0;
         var newCount = Math.max(0, currentCount - 1);
         $('#notificationCount').text(newCount);
         if (newCount <= 0) {
             $('#notificationCount').removeClass('show');
         }
         if ($('.notification-item').length === 0) {
-            $('#notificationList').html('<div class="notification-item" style="text-align:center;color:#888;padding:20px;">No new notifications</div>');
+            $('#notificationList').html('<div class="notification-item notification-empty">No new notifications</div>');
         }
     }, 600);
 });
@@ -1536,28 +1613,15 @@ function MarkNotificationAsRead(NotificationID) {
         type: "GET",
         dataType: "json",
         timeout: 5000,
-        success: function (res) {
-            var currentCount = parseInt($('#notificationCount').text()) || 0;
+        success: function () {
+            var currentCount = parseInt($('#notificationCount').text(), 10) || 0;
             var newCount = Math.max(0, currentCount - 1);
             $('#notificationCount').text(newCount);
             if (newCount <= 0) {
                 $('#notificationCount').removeClass('show');
             }
-        },
-        error: function (xhr, status, error) {
-            console.log("Error marking notification as read:", error);
         }
     });
-}
-
-function getIconBackground(type) {
-    switch (type) {
-        case 'info': return 'rgba(37, 99, 235, 0.08)';
-        case 'success': return 'rgba(22, 163, 74, 0.08)';
-        case 'warning': return 'rgba(245, 158, 11, 0.08)';
-        case 'error': return 'rgba(239, 68, 68, 0.08)';
-        default: return 'rgba(37, 99, 235, 0.08)';
-    }
 }
 
 function getNotificationIcon(type) {
@@ -1596,10 +1660,10 @@ function GetUnreadCount() {
             } else {
                 $('#notificationCount').removeClass('show');
             }
-        },
-        error: function () { }
+        }
     });
 }
+
 function MarkAllNotificationsAsRead() {
     var roleId = getOrderDashRoleId();
     var url = hurl + "Service/Service.aspx?Process=" +
@@ -1614,17 +1678,12 @@ function MarkAllNotificationsAsRead() {
         success: function () {
             $('.notification-item.unread').each(function () {
                 var $this = $(this);
-                $this.removeClass('unread');
+                $this.removeClass('unread').addClass('read');
                 $this.find('.unread-dot').remove();
-                $this.css({
-                    'background': '',
-                    'border-left': ''
-                });
             });
-            $('#notificationCount').text(0);
-            $('#notificationCount').removeClass('show');
+            $('#notificationCount').text(0).removeClass('show');
             if ($('.notification-item').length === 0) {
-                $('#notificationList').html('<div class="notification-item" style="text-align:center;color:#888;padding:20px;">No new notifications</div>');
+                $('#notificationList').html('<div class="notification-item notification-empty">No new notifications</div>');
             }
             ShowToast('All notifications marked as read', 'success');
             LoadNotifications();
@@ -1634,19 +1693,18 @@ function MarkAllNotificationsAsRead() {
         }
     });
 }
+
 function ShowToast(message, type) {
     type = type || 'success';
     var toast = $('#dashToastNotification');
     if (toast.length === 0) {
-        $('body').append('<div class="dash-toast-notification" id="dashToastNotification"><i class="fas fa-check-circle"></i><span id="dashToastMessage"></span><button class="toast-close" onclick="HideDashToast();">&times;</button></div>');
+        $('body').append('<div class="dash-toast-notification" id="dashToastNotification"><i class="fas fa-check-circle"></i><span id="dashToastMessage"></span><button type="button" class="toast-close" onclick="HideDashToast();">&times;</button></div>');
         toast = $('#dashToastNotification');
     }
     var icon = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle';
     toast.find('i').attr('class', 'fas ' + icon);
     toast.find('#dashToastMessage').text(message);
-    toast.removeClass('success error warning info');
-    toast.addClass(type);
-    toast.addClass('show');
+    toast.removeClass('success error warning info').addClass(type).addClass('show');
     clearTimeout(toast.data('timer'));
     toast.data('timer', setTimeout(function () {
         HideDashToast();
@@ -1671,35 +1729,38 @@ function escapeHtml(value) {
 
 function escapeXml(text) {
     if (!text) return '';
-    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
-
 
 function Encrypt(Value) {
     var key = CryptoJS.enc.Utf8.parse(CryptoKey);
     var iv = CryptoJS.enc.Utf8.parse(CryptoPwd);
 
-    var encryptedVal = CryptoJS.AES.encrypt(CryptoJS.enc.Utf8.parse(Value), key,
-        {
-            keySize: 128 / 8,
-            iv: iv,
-            mode: CryptoJS.mode.CBC,
-            padding: CryptoJS.pad.Pkcs7
-        });
-    return encryptedVal;
+    return CryptoJS.AES.encrypt(CryptoJS.enc.Utf8.parse(Value), key, {
+        keySize: 128 / 8,
+        iv: iv,
+        mode: CryptoJS.mode.CBC,
+        padding: CryptoJS.pad.Pkcs7
+    });
 }
-function openAdmitPatientModal(countryId, allergiesCsv) { 
-    $("#ddlDietType").val("");
-    $("#urgentDietWrap").hide();
-    $("#chkUrgentDiet").prop("checked", false);
-    $("#admitPatientModal input[type='text']").val("");
+
+function openAdmitPatientModal(countryId, allergiesCsv) {
+    $(".validation-message").remove();
+    $("#txtPatientName, #txtRoom, #txtDoctor, #txtMRN, #txtPassportNo").css("border-color", "");
+    $("#ddlDietType, #ddlWard, #ddlCountry, #ddlGender").closest(".SumoSelect").css("border", "");
+
+    $("#admitPatientModal input[type='text'], #admitPatientModal input[type='date']").val("");
     $("#admitPatientModal textarea").val("");
 
-    $("#chkFasting").prop("checked", false);
-    $("#lblFastingStatus").text('No').css('color', '#334155');
-    $("#fastingDateTimeWrap").hide();
-    $("#txtFastStart").val('');
-    $("#txtFastEnd").val('');
+    refreshSumoSelect("#ddlWard", "--select--", "");
+    refreshSumoSelect("#ddlGender", "--select--", "");
+    refreshSumoSelect("#ddlDietType", "--select--", "");
+
+    $("#urgentDietWrap").hide();
+    $("#chkUrgentDiet").prop("checked", false);
+
+    $("#chkIsActive").prop("checked", true);
+    $("#lblIsActiveStatus").text('Active').css('color', '#00a86b');
 
     $("#chkIsolation").prop("checked", false);
     $("#isolationReasonWrap").hide();
@@ -1711,6 +1772,7 @@ function openAdmitPatientModal(countryId, allergiesCsv) {
     $("#customAllergyTags").empty();
     $("#customAllergyWrapper").slideUp(0);
     $("#txtCustomAllergy").val("");
+
     LoadAllergyMasterPills(allergiesCsv || "");
     LoadCountryDropdown(countryId);
 
@@ -1718,11 +1780,6 @@ function openAdmitPatientModal(countryId, allergiesCsv) {
     ShowModalPopUp('admitPatientModal');
 }
 
-var psCurrentPage = 1;
-var psRowsPerPage = 10;
-var psAllFeedback = [];
-var psFilteredFeedback = [];
-var psTotalPages = 1;
 var selectedPreorderDate = null;
 var mealAvailabilityData = [];
 var currentPickerMonth = null;
@@ -1735,6 +1792,8 @@ var defaultOrdersExpanded = false;
 var FOOD_MENU = { Breakfast: [], Lunch: [], Dinner: [], Beverages: [], Snacks: [] };
 var currentMeal = "Breakfast";
 var selections = { Breakfast: {}, Lunch: {}, Dinner: {}, Beverages: {}, Snacks: {} };
+var mealTypesList = [];
+var MEAL_ORDER = {};
 
 var MEAL_ICONS = {
     Breakfast: "../images/breakfast-icon.png",
@@ -1756,39 +1815,6 @@ function getLocalDateString(date) {
     var month = String(date.getMonth() + 1).padStart(2, '0');
     var day = String(date.getDate()).padStart(2, '0');
     return year + '-' + month + '-' + day;
-}
-
-function escapeHtml(value) {
-    if (!value) return '';
-    return String(value).replace(/[&<>"']/g, function (ch) {
-        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[ch];
-    });
-}
-
-function escapeXml(text) {
-    if (!text) return '';
-    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-}
-
-function hasMealEnded(service) {
-    var now = new Date();
-    var end = new Date();
-    var parts = service.EndTime.match(/(\d+):(\d+)\s*(AM|PM)/i);
-    if (!parts) return false;
-    var hour = parseInt(parts[1], 10);
-    var minute = parseInt(parts[2], 10);
-    var ampm = parts[3].toUpperCase();
-    if (ampm === "PM" && hour !== 12) hour += 12;
-    if (ampm === "AM" && hour === 12) hour = 0;
-    end.setHours(hour, minute, 0, 0);
-    if (service.MealType === "Dinner") {
-        if (now.getHours() < 4) {
-            end.setDate(end.getDate());
-        } else {
-            end.setDate(end.getDate() + 1);
-        }
-    }
-    return now > end;
 }
 
 function parseTodayOrders(selectedOption) {
@@ -1818,20 +1844,6 @@ function updateDefaultOrderVisibility() {
     }
 }
 
-function toggleDefaultOrders() {
-    var section = document.getElementById("defaultOrdersSection");
-    var arrow = document.getElementById("defaultOrdersArrow");
-    if (!section || !arrow) return;
-    defaultOrdersExpanded = !defaultOrdersExpanded;
-    if (defaultOrdersExpanded) {
-        section.classList.remove("collapsed");
-        arrow.classList.add("rotated");
-    } else {
-        section.classList.add("collapsed");
-        arrow.classList.remove("rotated");
-    }
-}
-
 function shouldShowOrder(item) {
     var chkPreBook = document.getElementById("chkPreBook");
     var isPreBook = chkPreBook ? chkPreBook.checked : false;
@@ -1856,26 +1868,10 @@ function shouldShowOrder(item) {
 
 function updateDefaultOrdersUI() {
     var listContainer = document.getElementById("defaultOrdersList");
-    var countLabel = document.getElementById("defaultOrdersCountLabel");
-    var countBadge = document.getElementById("defaultOrdersCount");
     if (!listContainer) return;
     var totalItems = defaultOrdersMap.size;
-    if (countLabel) {
-        countLabel.textContent = totalItems + ' item' + (totalItems !== 1 ? 's' : '');
-    }
-    if (countBadge) {
-        countBadge.textContent = totalItems;
-    }
-    var subtitle = document.getElementById('defaultSubtitle');
-    if (subtitle) {
-        if (totalItems === 0) {
-            subtitle.textContent = 'No saved meals';
-        } else {
-            subtitle.textContent = 'Previous saved meals for this patient';
-        }
-    }
     if (totalItems === 0) {
-        listContainer.innerHTML = '<div class="empty-state"><div class="empty-icon"><img src="../images/orders-icon.png" alt="No orders"></div><span class="empty-title">No Default Food Available</span><span class="empty-subtitle">Previous meals will appear here</span></div>';
+        listContainer.innerHTML = '<div class="empty-state">No Default Food Available</div>';
         return;
     }
     listContainer.innerHTML = '';
@@ -1884,26 +1880,19 @@ function updateDefaultOrdersUI() {
         itemCard.className = "default-food-card";
         var mealTagClass = item.mealType ? item.mealType.toLowerCase() : '';
         var mealIcon = getMealIcon(item.mealType);
-        itemCard.innerHTML = '<div class="card-content">'
-            + '<div class="card-top-row">'
-            + '<div class="default-food-icon"><img src="' + mealIcon + '" alt="' + item.mealType + '"></div>'
-            + '<div class="food-meta">'
-            + '<span class="default-meal-tag ' + mealTagClass + '"><img class="meal-tag-icon" src="' + mealIcon + '" alt="">' + item.mealType + '</span>'
-            + '<span class="default-food-qty">x' + (item.qty || 1) + '</span>'
-            + '</div>'
-            + '<button class="default-delete-btn" onclick="event.stopPropagation(); removeDefaultOrder(\'' + key + '\', \'' + escapeHtml(item.name) + '\')"><img src="../images/delete-icon.png" alt="Remove"></button>'
-            + '</div>'
-            + '<span class="default-food-name">' + escapeHtml(item.name) + '</span>'
-            + '</div>';
+        itemCard.innerHTML = '<div class="card-content">' +
+            '<div class="card-top-row">' +
+            '<div class="default-food-icon"><img src="' + escapeHtml(mealIcon) + '" alt="' + escapeHtml(item.mealType || '') + '"></div>' +
+            '<div class="food-meta">' +
+            '<span class="default-meal-tag ' + escapeHtml(mealTagClass) + '">' + escapeHtml(item.mealType || '') + '</span>' +
+            '<span class="default-food-qty">x' + (item.qty || 1) + '</span>' +
+            '</div>' +
+            '<button type="button" class="default-delete-btn" onclick="event.stopPropagation(); removeDefaultOrder(\'' + escapeHtml(key) + '\', \'' + escapeHtml(item.name || '').replace(/'/g, "&#39;") + '\')"><img src="../images/delete-icon.png" alt="Remove"></button>' +
+            '</div>' +
+            '<span class="default-food-name">' + escapeHtml(item.name || '') + '</span>' +
+            '</div>';
         listContainer.appendChild(itemCard);
     });
-    setTimeout(function () {
-        if (listContainer.scrollWidth > listContainer.clientWidth) {
-            listContainer.classList.add('has-scroll');
-        } else {
-            listContainer.classList.remove('has-scroll');
-        }
-    }, 100);
 }
 
 function renderDefaultOrders(orders) {
@@ -1928,23 +1917,6 @@ function renderDefaultOrders(orders) {
     });
     updateDefaultOrdersUI();
     updateDefaultOrderVisibility();
-}
-
-function addDefaultOrder(foodItem) {
-    var uniqueKey = currentActiveMealType + '-' + foodItem.id;
-    if (!defaultOrdersMap.has(uniqueKey)) {
-        defaultOrdersMap.set(uniqueKey, {
-            id: foodItem.id,
-            name: foodItem.name,
-            desc: foodItem.desc || '',
-            mealType: currentActiveMealType,
-            qty: foodItem.qty || 1,
-            prescribed: foodItem.prescribed || false
-        });
-        updateDefaultOrdersUI();
-        return true;
-    }
-    return false;
 }
 
 function removeDefaultOrder(uniqueKey, itemName) {
@@ -1972,16 +1944,12 @@ function toggleDefaultSelected() {
 
 function updateDefaultSelectedUI() {
     var listContainer = document.getElementById("defaultSelectedList");
-    var countBadge = document.getElementById("defaultSelectedCount");
     var wrapper = document.getElementById("defaultSelectedWrapper");
     var section = document.getElementById("defaultSelectedSection");
     var label = document.querySelector(".default-selected-label");
     var arrow = document.getElementById("defaultSelectedArrow");
     if (!listContainer) return;
     var totalItems = defaultSelectedMap.size;
-    if (countBadge) {
-        countBadge.textContent = totalItems;
-    }
     if (wrapper) {
         if (totalItems > 0) {
             wrapper.style.display = "block";
@@ -2012,35 +1980,13 @@ function updateDefaultSelectedUI() {
         var mealDisplay = item.mealType || 'Meal';
         var card = document.createElement("div");
         card.className = "default-selected-card";
-        card.innerHTML = '<div class="food-card-image"><span class="badge-prescribed">Today\'s menu</span><div class="food-card-icon"><img src="' + mealIcon + '" alt="' + mealDisplay + '" onerror="this.src=\'../images/servings_default.png\'; this.onerror=null;"></div></div><div class="food-card-body"><div class="food-card-title-row"><span class="food-card-title">' + escapeHtml(item.name) + '</span><span class="meal-badge ' + mealClass + '">' + mealDisplay + '</span></div><div class="food-card-desc">' + escapeHtml(item.desc || mealDisplay + ' item') + '</div><div class="food-card-footer"><span class="qty-badge">Qty: <span class="qty-number">' + (item.qty || 1) + '</span></span><button type="button" class="btn-remove" onclick="event.stopPropagation(); removeDefaultSelected(\'' + key + '\')"><img src="../images/delete-icon.png" alt="Remove"> Remove</button></div></div>';
+        card.innerHTML = '<div class="food-card-image"><span class="badge-prescribed">Today\'s menu</span><div class="food-card-icon"><img src="' + escapeHtml(mealIcon) + '" alt="' + escapeHtml(mealDisplay) + '" onerror="this.src=\'../images/servings_default.png\'; this.onerror=null;"></div></div>' +
+            '<div class="food-card-body"><div class="food-card-title-row"><span class="food-card-title">' + escapeHtml(item.name || '') + '</span><span class="meal-badge ' + escapeHtml(mealClass) + '">' + escapeHtml(mealDisplay) + '</span></div>' +
+            '<div class="food-card-desc">' + escapeHtml(item.desc || (mealDisplay + ' item')) + '</div>' +
+            '<div class="food-card-footer"><span class="qty-badge">Qty: <span class="qty-number">' + (item.qty || 1) + '</span></span>' +
+            '<button type="button" class="btn-remove" onclick="event.stopPropagation(); removeDefaultSelected(\'' + escapeHtml(key) + '\')"><img src="../images/delete-icon.png" alt="Remove"> Remove</button></div></div>';
         listContainer.appendChild(card);
     });
-    setTimeout(function () {
-        if (listContainer.scrollWidth > listContainer.clientWidth) {
-            listContainer.classList.add('has-scroll');
-        } else {
-            listContainer.classList.remove('has-scroll');
-        }
-    }, 100);
-}
-
-function addDefaultSelected(foodItem) {
-    var uniqueKey = currentActiveMealType + '-' + foodItem.id;
-    if (!defaultSelectedMap.has(uniqueKey)) {
-        var mealIcon = getMealIcon(currentActiveMealType);
-        defaultSelectedMap.set(uniqueKey, {
-            id: foodItem.id,
-            name: foodItem.name,
-            desc: foodItem.desc || '',
-            mealType: currentActiveMealType,
-            qty: foodItem.qty || 1,
-            prescribed: foodItem.prescribed || false,
-            imagePath: foodItem.imagePath || mealIcon
-        });
-        updateDefaultSelectedUI();
-        return true;
-    }
-    return false;
 }
 
 function removeDefaultSelected(uniqueKey, event) {
@@ -2062,8 +2008,7 @@ function removeDefaultSelected(uniqueKey, event) {
         ShowToast('Item not found.', 'error');
         return;
     }
-    var orderId = item.orderId;
-    if (!orderId) {
+    if (!item.orderId) {
         defaultSelectedMap.delete(uniqueKey);
         updateDefaultSelectedUI();
         ShowToast('Item removed from selection', 'info');
@@ -2079,10 +2024,7 @@ function openRemoveConfirmModal(uniqueKey, itemName) {
     var body = document.querySelector('#deleteModalnew .cancel-modal-body p');
     var keepBtn = document.getElementById('btnKeepUser');
     var yesBtn = document.getElementById('btnYesDelete');
-    if (!overlay || !modal) {
-        ShowToast('Modal not found.', 'error');
-        return;
-    }
+    if (!overlay || !modal) return;
     title.textContent = 'Remove Today\'s Selected Menu?';
     body.innerHTML = 'Are you sure you want to remove "<strong id="deleteUserName" class="user-name-highlight">' + escapeHtml(itemName) + '</strong>" from today\'s selected menu?';
     keepBtn.textContent = 'Cancel';
@@ -2144,7 +2086,10 @@ function confirmRemoveDefaultSelected(uniqueKey) {
         ShowToast('Item removed from selection', 'info');
         return;
     }
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("REMOVETODAYORDER")) + "&ORDERID=" + encodeURIComponent(Encrypt(orderId.toString())) + "&ROOMNO=" + encodeURIComponent(Encrypt(roomNo)) + "&USERID=" + encodeURIComponent(Encrypt(document.getElementById("hfUserId").value || '0'));
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("REMOVETODAYORDER")) +
+        "&ORDERID=" + encodeURIComponent(Encrypt(orderId.toString())) +
+        "&ROOMNO=" + encodeURIComponent(Encrypt(roomNo)) +
+        "&USERID=" + encodeURIComponent(Encrypt(document.getElementById("hfUserId").value || '0'));
     ShowToast('Removing item...', 'info');
     $.ajax({
         url: url,
@@ -2163,15 +2108,13 @@ function confirmRemoveDefaultSelected(uniqueKey) {
                 updateDefaultSelectedUI();
                 ShowToast('Item removed successfully!', 'success');
                 refreshPatientData();
-                if (typeof LoadPatientSatisfactionData === 'function') LoadPatientSatisfactionData();
                 if (typeof LoadNotifications === 'function') LoadNotifications();
             } else {
                 ShowToast(result && result.Message ? result.Message : 'Failed to remove item. Please try again.', 'error');
                 refreshPatientData();
             }
         },
-        error: function (xhr, status, error) {
-            console.log("Error removing item:", status, error);
+        error: function () {
             ShowToast('Error connecting to server. Please try again.', 'error');
             refreshPatientData();
         }
@@ -2183,7 +2126,9 @@ function refreshPatientData() {
     if (!ddl || !ddl.value) return;
     var roomNo = ddl.value;
     var mealType = currentActiveMealType || 'Breakfast';
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETPATDETAILS")) + "&ROOMNO=" + encodeURIComponent(Encrypt(roomNo)) + "&MEALTYPE=" + encodeURIComponent(Encrypt(mealType));
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETPATDETAILS")) +
+        "&ROOMNO=" + encodeURIComponent(Encrypt(roomNo)) +
+        "&MEALTYPE=" + encodeURIComponent(Encrypt(mealType));
     $.ajax({
         url: url,
         type: "GET",
@@ -2192,10 +2137,7 @@ function refreshPatientData() {
         success: function (response) {
             var patients = [];
             if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                for (var i = 0; i < rows.length; i++) {
-                    patients.push(rows[i]);
-                }
+                patients = response.Tables[0].Rows;
             } else if (Array.isArray(response)) {
                 patients = response;
             }
@@ -2220,9 +2162,6 @@ function refreshPatientData() {
                     }
                 }
             }
-        },
-        error: function (xhr, status, error) {
-            console.log("Error refreshing patient data:", error);
         }
     });
 }
@@ -2252,7 +2191,7 @@ function renderDefaultSelectedOrders(orders) {
 
 function openFoodOrder() {
     var foodOrderOverlay = document.getElementById("foodOrderOverlay");
-    var txtPatientName = document.getElementById("txtPatientName");
+    var txtFoodPatientName = document.getElementById("txtFoodPatientName");
     var txtRequestorName = document.getElementById("txtRequestorName");
     var txtInstruction = document.getElementById("txtInstruction");
     var searchFoodInput = document.getElementById("searchFoodInput");
@@ -2261,11 +2200,10 @@ function openFoodOrder() {
     var reviewBtnLabel = document.getElementById("reviewBtnLabel");
     var dietPill = document.getElementById("dietPill");
     var allergyPill = document.getElementById("allergyPill");
-    var mealSectionTitle = document.getElementById("mealSectionTitle");
     var recommendedGrid = document.getElementById('recommendedGrid');
     var arrow = document.querySelector('.arrow-toggle');
 
-    if (txtPatientName) txtPatientName.value = "";
+    if (txtFoodPatientName) txtFoodPatientName.value = "";
     if (txtRequestorName) txtRequestorName.value = "";
     if (txtInstruction) txtInstruction.value = "";
     if (searchFoodInput) searchFoodInput.value = "";
@@ -2296,6 +2234,7 @@ function openFoodOrder() {
     if (recommendedGrid) recommendedGrid.classList.add('hidden');
     if (arrow) arrow.classList.remove('rotated');
 }
+
 function closeFoodOrder() {
     var foodOrderOverlay = document.getElementById("foodOrderOverlay");
     if (foodOrderOverlay) foodOrderOverlay.classList.remove("show");
@@ -2311,8 +2250,7 @@ function loadMealTabs() {
         success: function (response) {
             var timingsData = [];
             if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                for (var i = 0; i < rows.length; i++) timingsData.push(rows[i]);
+                timingsData = response.Tables[0].Rows;
             } else if (Array.isArray(response)) {
                 timingsData = response;
             }
@@ -2348,13 +2286,9 @@ function loadMealTabs() {
             }
             updateMealTabsAvailability(timingsData);
             var chkPreBook = document.getElementById('chkPreBook');
-            var isPreBookEnabled = chkPreBook ? chkPreBook.checked : false;
-            if (isPreBookEnabled) {
+            if (chkPreBook && chkPreBook.checked) {
                 updatePreorderDateBasedOnAvailability(timingsData);
             }
-        },
-        error: function (xhr, status, error) {
-            console.log("Error fetching service timings:", error);
         }
     });
 }
@@ -2378,24 +2312,18 @@ function renderMealTabs() {
         tab.className = 'meal-tab';
         tab.dataset.meal = mealType;
 
-        //tab.onclick = function () {
-        //    if (!this.classList.contains('is-locked')) {
-        //        selectMeal(mealType);
-        //    } else {
-        //        ShowToast(mealType + ' is not available now. Please select another meal.', 'warning');
-        //    }
-        //};
-
         tab.onclick = function () {
             if (!this.classList.contains('is-locked')) {
                 selectMeal(mealType);
             } else {
-                ShowToast(mealType + ' is served between ' + getMealTiming(mealType) + '. Tap another meal that\'s currently open instead — there\'s always something on the menu.', 'warning');
+                ShowToast(mealType + ' is served between ' + getMealTiming(mealType) + '. Tap another meal that\'s currently open instead.', 'warning');
             }
         };
 
         var iconPath = MEAL_ICONS[mealType] || '../images/servings_default.png';
-        tab.innerHTML = '<div class="icon-wrapper"><img src="' + iconPath + '" alt="' + mealType + '" onerror="this.src=\'../images/servings_default.png\'; this.onerror=null;"></div><span class="meal-title">' + mealType + '</span><span class="tab-count" id="count-' + mealType.replace(/\s+/g, '') + '" style="display: none;">0</span>';
+        tab.innerHTML = '<div class="icon-wrapper"><img src="' + escapeHtml(iconPath) + '" alt="' + escapeHtml(mealType) + '" onerror="this.src=\'../images/servings_default.png\'; this.onerror=null;"></div>' +
+            '<span class="meal-title">' + escapeHtml(mealType) + '</span>' +
+            '<span class="tab-count" id="count-' + escapeHtml(mealType.replace(/\s+/g, '')) + '" style="display: none;">0</span>';
         container.appendChild(tab);
     });
     if (mealTypesList.length > 0) {
@@ -2414,8 +2342,7 @@ function fetchServiceTimingsForPreBook() {
         success: function (response) {
             var timingsData = [];
             if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                for (var i = 0; i < rows.length; i++) timingsData.push(rows[i]);
+                timingsData = response.Tables[0].Rows;
             } else if (Array.isArray(response)) {
                 timingsData = response;
             }
@@ -2449,12 +2376,10 @@ function fetchServiceTimingsForPreBook() {
                 updateMealTabsAvailability(timingsData);
                 renderDatePicker();
             }
-        },
-        error: function (xhr, status, error) {
-            console.log("Error fetching service timings:", error);
         }
     });
 }
+
 document.addEventListener("DOMContentLoaded", function () {
     var overlay = document.getElementById("foodOrderOverlay");
     if (overlay) {
@@ -2470,7 +2395,7 @@ document.addEventListener("DOMContentLoaded", function () {
 function loadRoomOptions() {
     var ddl = document.getElementById("ddlRoomNo");
     if (!ddl) return;
-    ddl.innerHTML = '<option value="">-- Select Room --</option>';
+    ddl.innerHTML = '<option value="">--select--</option>';
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETPATDETAILS"));
     $.ajax({
         url: url,
@@ -2480,10 +2405,7 @@ function loadRoomOptions() {
         success: function (response) {
             var patients = [];
             if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                for (var i = 0; i < rows.length; i++) {
-                    patients.push(rows[i]);
-                }
+                patients = response.Tables[0].Rows;
             } else if (Array.isArray(response)) {
                 patients = response;
             }
@@ -2505,14 +2427,13 @@ function loadRoomOptions() {
                     ddl.appendChild(opt);
                 }
             } else {
-                var opt = document.createElement("option");
-                opt.value = "";
-                opt.textContent = "No patients found";
-                ddl.appendChild(opt);
+                var emptyOpt = document.createElement("option");
+                emptyOpt.value = "";
+                emptyOpt.textContent = "No patients found";
+                ddl.appendChild(emptyOpt);
             }
         },
-        error: function (xhr, status, error) {
-            console.log("Error loading room options:", status, error);
+        error: function () {
             ShowToast('Failed to load room options. Please refresh and try again.', 'error');
         }
     });
@@ -2523,9 +2444,9 @@ function onRoomChange() {
     var selectedOption = ddl ? ddl.options[ddl.selectedIndex] : null;
     var dietPill = document.getElementById("dietPill");
     var allergyPill = document.getElementById("allergyPill");
-    var txtPatientName = document.getElementById("txtPatientName");
+    var txtFoodPatientName = document.getElementById("txtFoodPatientName");
     if (selectedOption && selectedOption.value) {
-        if (txtPatientName) txtPatientName.value = selectedOption.dataset.patientName || '';
+        if (txtFoodPatientName) txtFoodPatientName.value = selectedOption.dataset.patientName || '';
         if (selectedOption.dataset.dietType && dietPill) {
             dietPill.textContent = selectedOption.dataset.dietType;
             dietPill.classList.remove("hidden");
@@ -2558,7 +2479,7 @@ function onRoomChange() {
         loadMenuItems(currentMeal, '');
         loadRecommendedFoods();
     } else {
-        if (txtPatientName) txtPatientName.value = "";
+        if (txtFoodPatientName) txtFoodPatientName.value = "";
         if (dietPill) dietPill.classList.add("hidden");
         if (allergyPill) allergyPill.classList.add("hidden");
         defaultOrdersMap.clear();
@@ -2598,7 +2519,8 @@ function toggleRecommendedSection() {
 }
 
 function loadDefaultRecommendedFoods() {
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMENU")) + "&MEALTYPE=" + encodeURIComponent(Encrypt(currentMeal));
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMENU")) +
+        "&MEALTYPE=" + encodeURIComponent(Encrypt(currentMeal));
     $.ajax({
         url: url,
         type: "GET",
@@ -2606,46 +2528,28 @@ function loadDefaultRecommendedFoods() {
         timeout: 30000,
         success: function (response) {
             var foods = [];
-            if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                var count = 0;
-                for (var i = 0; i < rows.length && count < 10; i++) {
-                    var row = rows[i];
-                    var randomPercentage = Math.floor(Math.random() * 20) + 80;
-                    var randomResponses = Math.floor(Math.random() * 5) + 1;
-                    foods.push({
-                        id: row.MenuItemID || 0,
-                        name: row.ItemName || '',
-                        desc: row.ItemDesc || '',
-                        rating: randomPercentage + '%',
-                        responses: randomResponses,
-                        avgRating: 0,
-                        imagePath: row.IMAGEPATH || ''
-                    });
-                    count++;
-                }
-            } else if (Array.isArray(response)) {
-                var count = 0;
-                for (var i = 0; i < response.length && count < 10; i++) {
-                    var row = response[i];
-                    var randomPercentage = Math.floor(Math.random() * 20) + 80;
-                    var randomResponses = Math.floor(Math.random() * 5) + 1;
-                    foods.push({
-                        id: row.MenuItemID || row.id || 0,
-                        name: row.ItemName || row.name || '',
-                        desc: row.ItemDesc || row.desc || '',
-                        rating: randomPercentage + '%',
-                        responses: randomResponses,
-                        avgRating: 0,
-                        imagePath: row.IMAGEPATH || row.imagePath || ''
-                    });
-                    count++;
-                }
+            var rows = (response && response.Tables && response.Tables[0] && response.Tables[0].Rows)
+                ? response.Tables[0].Rows
+                : (Array.isArray(response) ? response : []);
+            var count = 0;
+            for (var i = 0; i < rows.length && count < 10; i++) {
+                var row = rows[i];
+                var randomPercentage = Math.floor(Math.random() * 20) + 80;
+                var randomResponses = Math.floor(Math.random() * 5) + 1;
+                foods.push({
+                    id: row.MenuItemID || row.id || 0,
+                    name: row.ItemName || row.name || '',
+                    desc: row.ItemDesc || row.desc || '',
+                    rating: randomPercentage + '%',
+                    responses: randomResponses,
+                    avgRating: 0,
+                    imagePath: row.IMAGEPATH || row.imagePath || ''
+                });
+                count++;
             }
             renderRecommendedFoods(foods);
         },
-        error: function (xhr, status, error) {
-            console.log("Error loading default foods:", error);
+        error: function () {
             renderRecommendedFoods([]);
         }
     });
@@ -2660,7 +2564,10 @@ function loadRecommendedFoods() {
         loadDefaultRecommendedFoods();
         return;
     }
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETRECOMMENDEDFOODS")) + "&ROOMNO=" + encodeURIComponent(Encrypt(roomNo)) + "&MEALTYPE=" + encodeURIComponent(Encrypt(currentMeal)) + "&PATIENTID=" + encodeURIComponent(Encrypt(patientId.toString()));
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETRECOMMENDEDFOODS")) +
+        "&ROOMNO=" + encodeURIComponent(Encrypt(roomNo)) +
+        "&MEALTYPE=" + encodeURIComponent(Encrypt(currentMeal)) +
+        "&PATIENTID=" + encodeURIComponent(Encrypt(patientId.toString()));
     $.ajax({
         url: url,
         type: "GET",
@@ -2668,41 +2575,24 @@ function loadRecommendedFoods() {
         timeout: 30000,
         success: function (response) {
             var foods = [];
-            if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                for (var i = 0; i < rows.length; i++) {
-                    var row = rows[i];
-                    var ratingValue = row.RatingPercentage || '0%';
-                    if (row.AvgRating && row.AvgRating > 0 && (!row.RatingPercentage || row.RatingPercentage === '0%')) {
-                        ratingValue = Math.round(row.AvgRating * 20) + '%';
-                    }
-                    foods.push({
-                        id: row.MenuItemID || 0,
-                        name: row.ItemName || '',
-                        desc: row.ItemDesc || '',
-                        rating: ratingValue,
-                        responses: row.TotalRatings || 0,
-                        avgRating: row.AvgRating || 0,
-                        imagePath: row.IMAGEPATH || ''
-                    });
+            var rows = (response && response.Tables && response.Tables[0] && response.Tables[0].Rows)
+                ? response.Tables[0].Rows
+                : (Array.isArray(response) ? response : []);
+            for (var i = 0; i < rows.length; i++) {
+                var row = rows[i];
+                var ratingValue = row.RatingPercentage || row.rating || '0%';
+                if (row.AvgRating && row.AvgRating > 0 && ratingValue === '0%') {
+                    ratingValue = Math.round(row.AvgRating * 20) + '%';
                 }
-            } else if (Array.isArray(response)) {
-                for (var i = 0; i < response.length; i++) {
-                    var row = response[i];
-                    var ratingValue = row.RatingPercentage || row.rating || '0%';
-                    if (row.AvgRating && row.AvgRating > 0 && ratingValue === '0%') {
-                        ratingValue = Math.round(row.AvgRating * 20) + '%';
-                    }
-                    foods.push({
-                        id: row.MenuItemID || row.id || 0,
-                        name: row.ItemName || row.name || '',
-                        desc: row.ItemDesc || row.desc || '',
-                        rating: ratingValue,
-                        responses: row.TotalRatings || row.responses || 0,
-                        avgRating: row.AvgRating || row.avgRating || 0,
-                        imagePath: row.IMAGEPATH || row.imagePath || ''
-                    });
-                }
+                foods.push({
+                    id: row.MenuItemID || row.id || 0,
+                    name: row.ItemName || row.name || '',
+                    desc: row.ItemDesc || row.desc || '',
+                    rating: ratingValue,
+                    responses: row.TotalRatings || row.responses || 0,
+                    avgRating: row.AvgRating || row.avgRating || 0,
+                    imagePath: row.IMAGEPATH || row.imagePath || ''
+                });
             }
             if (foods.length === 0) {
                 loadDefaultRecommendedFoods();
@@ -2710,8 +2600,7 @@ function loadRecommendedFoods() {
                 renderRecommendedFoods(foods);
             }
         },
-        error: function (xhr, status, error) {
-            console.log("Error loading recommended foods:", error);
+        error: function () {
             loadDefaultRecommendedFoods();
         }
     });
@@ -2745,33 +2634,33 @@ function renderRecommendedFoods(foods) {
         if (typeof ratingDisplay === 'string' && ratingDisplay.indexOf('%') === -1 && !isNaN(ratingDisplay)) {
             ratingDisplay = Math.round(parseFloat(ratingDisplay) * 20) + '%';
         }
-        var percentValue = parseInt(ratingDisplay);
+        var percentValue = parseInt(ratingDisplay, 10);
         if (!isNaN(percentValue)) {
-            if (percentValue >= 90) {
-                ratingText = 'top pick';
-            } else if (percentValue >= 70) {
-                ratingText = 'well liked';
-            } else if (percentValue >= 50) {
-                ratingText = 'recommended';
-            } else {
-                ratingText = 'popular';
-            }
+            if (percentValue >= 90) ratingText = 'top pick';
+            else if (percentValue >= 70) ratingText = 'well liked';
+            else if (percentValue >= 50) ratingText = 'recommended';
+            else ratingText = 'popular';
         }
-        card.innerHTML = '<div class="card-body"><h4 class="food-title">' + escapeHtml(food.name) + '</h4><div class="trend-badge"><img src="../images/PatientSatisfaction.png" alt="" class="smiley-icon">' + escapeHtml(ratingDisplay) + ' ' + ratingText + '</div><div class="card-footer"><span class="response-count">' + (responsesDisplay > 0 ? responsesDisplay + ' responses' : 'New item') + '</span><button type="button" class="add-btn" onclick="event.stopPropagation(); handleAddClick(' + food.id + ', \'' + escapeHtml(food.name) + '\', \'' + escapeHtml(food.desc || '') + '\')">+ Add</button></div></div>';
+        var safeName = escapeHtml(food.name || '').replace(/'/g, "&#39;");
+        var safeDesc = escapeHtml(food.desc || '').replace(/'/g, "&#39;");
+        card.innerHTML = '<div class="card-body"><h4 class="food-title">' + escapeHtml(food.name || '') + '</h4>' +
+            '<div class="trend-badge"><img src="../images/PatientSatisfaction.png" alt="" class="smiley-icon">' + escapeHtml(ratingDisplay) + ' ' + ratingText + '</div>' +
+            '<div class="card-footer"><span class="response-count">' + (responsesDisplay > 0 ? responsesDisplay + ' responses' : 'New item') + '</span>' +
+            '<button type="button" class="add-btn" onclick="event.stopPropagation(); handleAddClick(' + Number(food.id) + ', \'' + safeName + '\', \'' + safeDesc + '\')">+ Add</button></div></div>';
         grid.appendChild(card);
     });
-    var countBadge = document.querySelector('.recommended-header .count-badge');
-    if (countBadge) {
-        countBadge.textContent = '(' + foods.length + ')';
+    var countBadgeEl = document.querySelector('.recommended-header .count-badge');
+    if (countBadgeEl) {
+        countBadgeEl.textContent = '(' + foods.length + ')';
     }
 }
 
 function toggleRecommendedFood(foodId, foodName, foodDesc, cardElement) {
     var index = selectedRecommendedFoods.findIndex(function (f) { return f.id === foodId; });
+    var currentQty = selections[currentMeal][foodId] || 0;
     if (index !== -1) {
         selectedRecommendedFoods.splice(index, 1);
         cardElement.classList.remove('is-selected');
-        var currentQty = selections[currentMeal][foodId] || 0;
         if (currentQty > 0) {
             selections[currentMeal][foodId] = currentQty - 1;
             if (selections[currentMeal][foodId] === 0) {
@@ -2783,22 +2672,10 @@ function toggleRecommendedFood(foodId, foodName, foodDesc, cardElement) {
     } else {
         selectedRecommendedFoods.push({ id: foodId, name: foodName, desc: foodDesc || '' });
         cardElement.classList.add('is-selected');
-        var currentQty = selections[currentMeal][foodId] || 0;
         selections[currentMeal][foodId] = currentQty + 1;
         renderItemControl(foodId, currentQty + 1);
         ShowToast(foodName + ' added to selection', 'success');
     }
-    updateAllBadges();
-}
-
-function updateSelectionsFromRecommended() {
-    selectedRecommendedFoods.forEach(function (food) {
-        var currentQty = selections[currentMeal][food.id] || 0;
-        if (currentQty === 0) {
-            selections[currentMeal][food.id] = 1;
-        }
-    });
-    renderFoodGrid();
     updateAllBadges();
 }
 
@@ -2813,7 +2690,7 @@ function handleAddClick(foodId, foodName, foodDesc) {
     updateAllBadges();
     var cards = document.querySelectorAll('.recommended-grid .food-card');
     cards.forEach(function (card) {
-        if (parseInt(card.dataset.foodId) === foodId) {
+        if (parseInt(card.dataset.foodId, 10) === foodId) {
             card.classList.add('is-selected');
         }
     });
@@ -2826,7 +2703,9 @@ function loadMenuItems(mealType, searchTerm) {
     var selectedOption = ddl ? ddl.options[ddl.selectedIndex] : null;
     var roomNo = selectedOption ? selectedOption.value : '';
     var patientId = selectedOption ? selectedOption.dataset.patientId : 0;
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMENU")) + "&MEALTYPE=" + encodeURIComponent(Encrypt(mealType)) + "&SEARCHTERM=" + encodeURIComponent(Encrypt(searchValue));
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETMENU")) +
+        "&MEALTYPE=" + encodeURIComponent(Encrypt(mealType)) +
+        "&SEARCHTERM=" + encodeURIComponent(Encrypt(searchValue));
     if (roomNo) {
         url += "&ROOMNO=" + encodeURIComponent(Encrypt(roomNo)) + "&PATIENTID=" + encodeURIComponent(Encrypt(patientId.toString()));
     }
@@ -2837,37 +2716,22 @@ function loadMenuItems(mealType, searchTerm) {
         timeout: 30000,
         success: function (response) {
             var menuItems = [];
-            if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                for (var i = 0; i < rows.length; i++) {
-                    var row = rows[i];
-                    menuItems.push({
-                        id: row.MenuItemID,
-                        name: row.ItemName,
-                        desc: row.ItemDesc,
-                        category: row.CATEGORY,
-                        dietTypes: row.DietTypes || '',
-                        allergens: row.Allergens || '',
-                        tags: row.TAGS || '',
-                        imagePath: row.IMAGEPATH || '',
-                        prescribed: row.Prescribed === 1 || row.Prescribed === true ? true : false
-                    });
-                }
-            } else if (Array.isArray(response)) {
-                for (var i = 0; i < response.length; i++) {
-                    var row = response[i];
-                    menuItems.push({
-                        id: row.MenuItemID || row.id || 0,
-                        name: row.ItemName || row.name || '',
-                        desc: row.ItemDesc || row.desc || '',
-                        category: row.CATEGORY || row.category || '',
-                        dietTypes: row.DietTypes || row.dietTypes || '',
-                        allergens: row.Allergens || row.allergens || '',
-                        tags: row.TAGS || row.tags || '',
-                        imagePath: row.IMAGEPATH || row.imagePath || '',
-                        prescribed: row.Prescribed === 1 || row.Prescribed === true ? true : false
-                    });
-                }
+            var rows = (response && response.Tables && response.Tables[0] && response.Tables[0].Rows)
+                ? response.Tables[0].Rows
+                : (Array.isArray(response) ? response : []);
+            for (var i = 0; i < rows.length; i++) {
+                var row = rows[i];
+                menuItems.push({
+                    id: row.MenuItemID || row.id || 0,
+                    name: row.ItemName || row.name || '',
+                    desc: row.ItemDesc || row.desc || '',
+                    category: row.CATEGORY || row.category || '',
+                    dietTypes: row.DietTypes || row.dietTypes || '',
+                    allergens: row.Allergens || row.allergens || '',
+                    tags: row.TAGS || row.tags || '',
+                    imagePath: row.IMAGEPATH || row.imagePath || '',
+                    prescribed: row.Prescribed === 1 || row.Prescribed === true
+                });
             }
             if (!FOOD_MENU[mealType]) {
                 FOOD_MENU[mealType] = [];
@@ -2876,12 +2740,12 @@ function loadMenuItems(mealType, searchTerm) {
             renderFoodGrid();
             updateAllBadges();
         },
-        error: function (xhr, status, error) {
-            console.log("Error loading menu items:", status, error);
+        error: function () {
             ShowToast('Failed to load menu items. Please refresh and try again.', 'error');
         }
     });
 }
+
 function fetchServiceTimings() {
     var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETSERVICETIMINGS"));
     $.ajax({
@@ -2890,13 +2754,9 @@ function fetchServiceTimings() {
         dataType: "json",
         timeout: 30000,
         success: function (response) {
-            var timingsData = [];
-            if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                var rows = response.Tables[0].Rows;
-                for (var i = 0; i < rows.length; i++) timingsData.push(rows[i]);
-            } else if (Array.isArray(response)) {
-                timingsData = response;
-            }
+            var timingsData = (response && response.Tables && response.Tables[0] && response.Tables[0].Rows)
+                ? response.Tables[0].Rows
+                : (Array.isArray(response) ? response : []);
             if (timingsData.length > 0) {
                 mealAvailabilityData = timingsData;
                 timingsData.forEach(function (service) {
@@ -2928,22 +2788,19 @@ function fetchServiceTimings() {
                     currentPickerYear = today.getFullYear();
                 } else {
                     selectedPreorderDate = null;
-                    var dateLabel = document.getElementById("lblOrderDate");
-                    if (dateLabel) dateLabel.textContent = "Today's Order";
+                    var dateLabelEl = document.getElementById("lblOrderDate");
+                    if (dateLabelEl) dateLabelEl.textContent = "Today's Order";
                 }
                 renderMealTabs();
                 updateMealTabsAvailability(timingsData);
             }
-        },
-        error: function (xhr, status, error) {
-            console.log("Error fetching service timings:", error);
         }
     });
 }
+
 function updatePreorderDateBasedOnAvailability(timingsData) {
     var chkPreBook = document.getElementById('chkPreBook');
-    var isPreBookEnabled = chkPreBook ? chkPreBook.checked : false;
-    if (!isPreBookEnabled) return;
+    if (!chkPreBook || !chkPreBook.checked) return;
     var chip = document.getElementById("preorderChip");
     var dateLabel = document.getElementById("lblOrderDate");
     var today = new Date();
@@ -2980,6 +2837,11 @@ function updateMealTabsAvailability(apiResponseData) {
         var existingTooltip = tab.querySelector('.meal-tab-tooltip');
         if (existingTooltip) existingTooltip.remove();
 
+        var serviceHours = service.ServiceHours || '';
+        if (!serviceHours && service.StartTime && service.EndTime) {
+            serviceHours = service.StartTime + ' - ' + service.EndTime;
+        }
+
         if (!isPreBookEnabled) {
             if (service.IsAvailableNow == 1) {
                 tab.classList.remove("is-locked");
@@ -2995,14 +2857,7 @@ function updateMealTabsAvailability(apiResponseData) {
 
                 var tooltip = document.createElement('div');
                 tooltip.className = 'meal-tab-tooltip';
-                var serviceHours = service.ServiceHours || '';
-                var servingName = service.ServingName || mealType;
-                var startTime = service.StartTime || '';
-                var endTime = service.EndTime || '';
-                if (!serviceHours && startTime && endTime) {
-                    serviceHours = startTime + ' - ' + endTime;
-                }
-                tooltip.innerHTML = '<strong>' + mealType + '</strong> is not available now.<br><span style="font-size:12px;color:#9ca3af;">' + serviceHours + '</span>';
+                tooltip.innerHTML = '<strong>' + escapeHtml(mealType) + '</strong> is not available now.<br><span class="tooltip-hours">' + escapeHtml(serviceHours) + '</span>';
                 tab.appendChild(tooltip);
             }
             return;
@@ -3011,7 +2866,7 @@ function updateMealTabsAvailability(apiResponseData) {
         if (isTodaySelected) {
             var now = new Date();
             var end = new Date();
-            var parts = service.EndTime.match(/(\d+):(\d+)\s*(AM|PM)/i);
+            var parts = (service.EndTime || '').match(/(\d+):(\d+)\s*(AM|PM)/i);
             if (parts) {
                 var hour = parseInt(parts[1], 10);
                 var minute = parseInt(parts[2], 10);
@@ -3022,22 +2877,15 @@ function updateMealTabsAvailability(apiResponseData) {
                 if (now > end) {
                     tab.classList.add("is-locked");
                     tab.classList.add("has-tooltip");
-                    var span = document.createElement("span");
-                    span.className = "not-now-text";
-                    span.innerText = "NOT NOW";
-                    tab.appendChild(span);
+                    var spanLocked = document.createElement("span");
+                    spanLocked.className = "not-now-text";
+                    spanLocked.innerText = "NOT NOW";
+                    tab.appendChild(spanLocked);
 
-                    var tooltip = document.createElement('div');
-                    tooltip.className = 'meal-tab-tooltip';
-                    var serviceHours = service.ServiceHours || '';
-                    var servingName = service.ServingName || mealType;
-                    var startTime = service.StartTime || '';
-                    var endTime = service.EndTime || '';
-                    if (!serviceHours && startTime && endTime) {
-                        serviceHours = startTime + ' - ' + endTime;
-                    }
-                    tooltip.innerHTML = '<strong>' + mealType + '</strong> is not available now.<br><span style="font-size:12px;color:#9ca3af;">' + serviceHours + '</span>';
-                    tab.appendChild(tooltip);
+                    var tooltipLocked = document.createElement('div');
+                    tooltipLocked.className = 'meal-tab-tooltip';
+                    tooltipLocked.innerHTML = '<strong>' + escapeHtml(mealType) + '</strong> is not available now.<br><span class="tooltip-hours">' + escapeHtml(serviceHours) + '</span>';
+                    tab.appendChild(tooltipLocked);
                 } else {
                     tab.classList.remove("is-locked");
                     tab.classList.remove("has-tooltip");
@@ -3059,27 +2907,14 @@ function updateMealTabsAvailability(apiResponseData) {
     selectFirstAvailableMeal(availableMeals);
 }
 
-$(document).on('mouseenter', '.meal-tab.is-locked', function (e) {
+$(document).on('mouseenter mousemove', '.meal-tab.is-locked', function (e) {
     var tooltip = $(this).find('.meal-tab-tooltip');
     if (tooltip.length) {
         var tooltipWidth = 280;
         var tooltipHeight = 120;
-
-        var left = e.clientX - 510;
+        var left = Math.max(20, Math.min(e.clientX - 140, window.innerWidth - tooltipWidth - 20));
         var top = e.clientY - tooltipHeight - 15;
-
-        if (left + tooltipWidth > window.innerWidth - 20) {
-            left = window.innerWidth - tooltipWidth - 20;
-        }
-        if (left < 20) {
-            left = 20;
-        }
-        if (top < 20) {
-            top = e.clientY + 15;
-        }
-        if (top + tooltipHeight > window.innerHeight - 20) {
-            top = window.innerHeight - tooltipHeight - 20;
-        }
+        if (top < 20) top = e.clientY + 15;
 
         tooltip.css({
             'display': 'block',
@@ -3093,46 +2928,11 @@ $(document).on('mouseenter', '.meal-tab.is-locked', function (e) {
     }
 });
 
-$(document).on('mousemove', '.meal-tab.is-locked', function (e) {
-    var tooltip = $(this).find('.meal-tab-tooltip');
-    if (tooltip.length && tooltip.css('display') === 'block') {
-        var tooltipWidth = 280;
-        var tooltipHeight = 120;
-
-        var left = e.clientX - 510;
-        var top = e.clientY - tooltipHeight - 15;
-
-        if (left + tooltipWidth > window.innerWidth - 20) {
-            left = window.innerWidth - tooltipWidth - 20;
-        }
-        if (left < 20) {
-            left = 20;
-        }
-        if (top < 20) {
-            top = e.clientY + 15;
-        }
-        if (top + tooltipHeight > window.innerHeight - 20) {
-            top = window.innerHeight - tooltipHeight - 20;
-        }
-
-        tooltip.css({
-            'left': left + 'px',
-            'top': top + 'px'
-        });
-    }
-});
-
 $(document).on('mouseleave', '.meal-tab.is-locked', function () {
     var tooltip = $(this).find('.meal-tab-tooltip');
     if (tooltip.length) {
         tooltip.css('display', 'none');
     }
-});
-
-$(document).on('click', '.meal-tab.is-locked', function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    return false;
 });
 
 function selectFirstAvailableMeal(availableMeals) {
@@ -3150,6 +2950,7 @@ function selectFirstAvailableMeal(availableMeals) {
         selectMeal(selectedMeal);
     }
 }
+
 function onPreBookToggle() {
     var isOn = document.getElementById("chkPreBook");
     var chip = document.getElementById("preorderChip");
@@ -3182,8 +2983,6 @@ function onPreBookToggle() {
             updateDefaultOrdersUI();
             if (wrapper) wrapper.style.display = "none";
         }
-        updateDefaultOrdersUI();
-        updateDefaultOrderVisibility();
         fetchServiceTimingsForPreBook();
     } else {
         if (chip) chip.style.display = "none";
@@ -3194,73 +2993,16 @@ function onPreBookToggle() {
         updateDefaultOrdersUI();
         if (wrapper) wrapper.style.display = "none";
         defaultOrdersExpanded = false;
-        var section = document.getElementById("defaultOrdersSection");
-        var arrow = document.getElementById("defaultOrdersArrow");
-        if (section) section.classList.add("collapsed");
-        if (arrow) arrow.classList.remove("rotated");
         fetchServiceTimings();
     }
     updateAllBadges();
 }
+
 function formatDate(date) {
     return String(date.getDate()).padStart(2, "0") + "-" +
         String(date.getMonth() + 1).padStart(2, "0") + "-" +
         date.getFullYear();
 }
-
-function formatReadableDate(date) {
-    var options = {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric'
-    };
-    return date.toLocaleDateString('en-US', options);
-}
-
-function parseOrderDate(value) {
-    if (!value || !value.trim()) {
-        return formatDate(new Date());
-    }
-    value = value.trim();
-    var dateOnly = value.split(/[T ]/)[0].trim();
-    var match, year, month, day, date;
-    match = dateOnly.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/);
-    if (match) {
-        year = parseInt(match[1]);
-        month = parseInt(match[2]);
-        day = parseInt(match[3]);
-        date = new Date(year, month - 1, day);
-        if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-            return formatDate(date);
-        }
-    }
-    match = dateOnly.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
-    if (match) {
-        var first = parseInt(match[1]);
-        var second = parseInt(match[2]);
-        year = parseInt(match[3]);
-        if (first > 12) {
-            day = first;
-            month = second;
-        } else if (second > 12) {
-            month = first;
-            day = second;
-        } else {
-            month = first;
-            day = second;
-        }
-        date = new Date(year, month - 1, day);
-        if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-            return formatDate(date);
-        }
-    }
-    var parsedDate = new Date(value);
-    if (!isNaN(parsedDate.getTime())) {
-        return formatDate(parsedDate);
-    }
-    return formatDate(new Date());
-}
-
 
 function toggleDatePicker(event) {
     if (event) {
@@ -3335,10 +3077,7 @@ function renderDatePicker() {
         html += '<div class="date-cell empty"></div>';
     }
     var chip = document.getElementById("preorderChip");
-    var currentSelected = chip ? chip.dataset.selectedDate : null;
-    if (!currentSelected && selectedPreorderDate) {
-        currentSelected = selectedPreorderDate;
-    }
+    var currentSelected = chip ? chip.dataset.selectedDate : selectedPreorderDate;
     for (var day = 1; day <= daysInMonth; day++) {
         var dateObj = new Date(year, month, day);
         var dateStr = getLocalDateString(dateObj);
@@ -3357,6 +3096,7 @@ function renderDatePicker() {
     }
     grid.innerHTML = html;
 }
+
 function selectPreorderDate(dateStr, event) {
     if (event) {
         event.preventDefault();
@@ -3372,7 +3112,7 @@ function selectPreorderDate(dateStr, event) {
         return;
     }
     var parts = dateStr.split('-');
-    var selectedDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+    var selectedDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
     var chip = document.getElementById("preorderChip");
     var dateLabel = document.getElementById("lblOrderDate");
     var formatted = selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -3420,7 +3160,8 @@ function selectMeal(meal) {
         return item.MEALTYPE === meal;
     });
     renderDefaultSelectedOrders(filteredOrders);
-    if (document.getElementById("chkPreBook") && document.getElementById("chkPreBook").checked) {
+    var chkPreBook = document.getElementById("chkPreBook");
+    if (chkPreBook && chkPreBook.checked) {
         updateDefaultOrderVisibility();
         if (orders.length > 0) {
             renderDefaultOrders(orders);
@@ -3484,7 +3225,7 @@ function renderFoodGrid() {
     var searchTerm = searchFoodInput ? searchFoodInput.value.toLowerCase().trim() : "";
     var itemsToShow = searchTerm !== "" ? items : items.slice(0, 6);
     if (itemsToShow.length === 0) {
-        grid.innerHTML = '<div class="no-results"><img src="../images/orders-icon.png" alt="No results" class="no-results-icon"><span class="no-results-text">No food items available for ' + currentMeal + '</span></div>';
+        grid.innerHTML = '<div class="no-results"><img src="../images/orders-icon.png" alt="No results" class="no-results-icon"><span class="no-results-text">No food items available for ' + escapeHtml(currentMeal) + '</span></div>';
         return;
     }
     itemsToShow.forEach(function (item) {
@@ -3492,11 +3233,12 @@ function renderFoodGrid() {
         var card = document.createElement("div");
         card.className = "food-card";
         card.dataset.itemId = item.id;
-        var prescribedHtml = '';
-        if (item.prescribed) {
-            prescribedHtml = '<span class="badge-prescribed">Prescribed</span>';
-        }
-        card.innerHTML = '<div class="food-card-image">' + prescribedHtml + '<div class="food-card-icon"><img src="' + (item.imagePath || mealIcon) + '" alt="' + item.name + '"></div></div><div class="food-card-body"><div class="food-card-title">' + escapeHtml(item.name) + '</div><div class="food-card-desc">' + escapeHtml(item.desc) + '</div><div class="food-card-footer" id="ctrl-' + item.id + '"></div></div>';
+        var prescribedHtml = item.prescribed ? '<span class="badge-prescribed">Prescribed</span>' : '';
+        card.innerHTML = '<div class="food-card-image">' + prescribedHtml +
+            '<div class="food-card-icon"><img src="' + escapeHtml(item.imagePath || mealIcon) + '" alt="' + escapeHtml(item.name || '') + '"></div></div>' +
+            '<div class="food-card-body"><div class="food-card-title">' + escapeHtml(item.name || '') + '</div>' +
+            '<div class="food-card-desc">' + escapeHtml(item.desc || '') + '</div>' +
+            '<div class="food-card-footer" id="ctrl-' + escapeHtml(String(item.id)) + '"></div></div>';
         grid.appendChild(card);
         renderItemControl(item.id, qty);
     });
@@ -3505,10 +3247,11 @@ function renderFoodGrid() {
 function renderItemControl(itemId, qty) {
     var el = document.getElementById('ctrl-' + itemId);
     if (!el) return;
+    var safeId = escapeHtml(String(itemId)).replace(/'/g, "&#39;");
     if (qty > 0) {
-        el.innerHTML = '<div class="qty-stepper"><button type="button" onclick="changeQty(\'' + itemId + '\', -1)">-</button><span>' + qty + '</span><button type="button" onclick="changeQty(\'' + itemId + '\', 1)">+</button></div>';
+        el.innerHTML = '<div class="qty-stepper"><button type="button" onclick="changeQty(\'' + safeId + '\', -1)">-</button><span>' + qty + '</span><button type="button" onclick="changeQty(\'' + safeId + '\', 1)">+</button></div>';
     } else {
-        el.innerHTML = '<button type="button" class="btn-add" onclick="changeQty(\'' + itemId + '\', 1)">+ Add</button>';
+        el.innerHTML = '<button type="button" class="btn-add" onclick="changeQty(\'' + safeId + '\', 1)">+ Add</button>';
     }
 }
 
@@ -3517,12 +3260,12 @@ function changeQty(itemId, delta) {
     var next = Math.max(0, current + delta);
     if (next === 0) {
         delete selections[currentMeal][itemId];
-        var recIndex = selectedRecommendedFoods.findIndex(function (f) { return f.id === itemId; });
+        var recIndex = selectedRecommendedFoods.findIndex(function (f) { return f.id == itemId; });
         if (recIndex !== -1) {
             selectedRecommendedFoods.splice(recIndex, 1);
             var cards = document.querySelectorAll('.recommended-grid .food-card');
             cards.forEach(function (card) {
-                if (parseInt(card.dataset.foodId) === itemId) {
+                if (parseInt(card.dataset.foodId, 10) == itemId) {
                     card.classList.remove('is-selected');
                 }
             });
@@ -3540,7 +3283,9 @@ function mealItemCount(meal) {
 
 function mealTotalQty(meal) {
     var total = 0;
-    for (var key in (selections[meal] || {})) total += selections[meal][key];
+    for (var key in (selections[meal] || {})) {
+        total += selections[meal][key];
+    }
     return total;
 }
 
@@ -3551,6 +3296,7 @@ function grandTotalQty() {
     }
     return total;
 }
+
 function updateAllBadges() {
     for (var i = 0; i < mealTypesList.length; i++) {
         var meal = mealTypesList[i];
@@ -3588,14 +3334,13 @@ function updateAllBadges() {
 function submitFoodOrder() {
     var requestor = document.getElementById("txtRequestorName");
     var roomNo = document.getElementById("ddlRoomNo");
-    var patientName = document.getElementById("txtPatientName");
+    var patientName = document.getElementById("txtFoodPatientName");
     if (!requestor || !requestor.value.trim()) { ShowToast("Requestor Name is required.", "error"); return; }
     if (!roomNo || !roomNo.value) { ShowToast("Please select a Room No.", "error"); return; }
     if (!patientName || !patientName.value.trim()) { ShowToast("Please enter Patient Name.", "error"); return; }
-    var ddl = document.getElementById("ddlRoomNo");
-    var selectedOption = ddl ? ddl.options[ddl.selectedIndex] : null;
+    var selectedOption = roomNo.options[roomNo.selectedIndex];
     var patientId = selectedOption ? selectedOption.dataset.patientId : 0;
-    var currentUserId = parseInt(document.getElementById("hfUserId").value) || 0;
+    var currentUserId = parseInt(document.getElementById("hfUserId").value, 10) || 0;
     var totalItems = 0;
     for (var i = 0; i < mealTypesList.length; i++) {
         var meal = mealTypesList[i];
@@ -3607,7 +3352,7 @@ function submitFoodOrder() {
     if (totalItems === 0) { ShowToast("Please select at least one food item.", "warning"); return; }
     var maxItems = 10;
     if (totalItems > maxItems) {
-        ShowToast("You can select a maximum of " + maxItems + " items per order. Please remove " + (totalItems - maxItems) + " item(s) and try again.", "warning");
+        ShowToast("You can select a maximum of " + maxItems + " items per order.", "warning");
         return;
     }
     var chkPreBook = document.getElementById("chkPreBook");
@@ -3617,41 +3362,40 @@ function submitFoodOrder() {
     if (isPreBook && selectedPreorderDate) {
         orderDateToSend = selectedPreorderDate;
     }
-    var xmlData = '<Order>';
-    xmlData += '<RoomNo>' + escapeXml(roomNo.value) + '</RoomNo>';
-    xmlData += '<PatientID>' + patientId + '</PatientID>';
-    xmlData += '<PatientName>' + escapeXml(patientName.value) + '</PatientName>';
-    xmlData += '<Requestor>' + escapeXml(requestor.value) + '</Requestor>';
-    xmlData += '<SpecialInstruction>' + escapeXml(txtInstruction ? txtInstruction.value.trim() : '') + '</SpecialInstruction>';
-    xmlData += '<IsPreOrder>' + (isPreBook ? 1 : 0) + '</IsPreOrder>';
-    xmlData += '<UserID>' + currentUserId + '</UserID>';
-    xmlData += '<OrderDate>' + orderDateToSend + '</OrderDate>';
+    var xmlData = '<Order>' +
+        '<RoomNo>' + escapeXml(roomNo.value) + '</RoomNo>' +
+        '<PatientID>' + escapeXml(String(patientId)) + '</PatientID>' +
+        '<PatientName>' + escapeXml(patientName.value) + '</PatientName>' +
+        '<Requestor>' + escapeXml(requestor.value) + '</Requestor>' +
+        '<SpecialInstruction>' + escapeXml(txtInstruction ? txtInstruction.value.trim() : '') + '</SpecialInstruction>' +
+        '<IsPreOrder>' + (isPreBook ? 1 : 0) + '</IsPreOrder>' +
+        '<UserID>' + currentUserId + '</UserID>' +
+        '<OrderDate>' + escapeXml(orderDateToSend) + '</OrderDate>';
     if (isPreBook && selectedPreorderDate) {
-        xmlData += '<PreOrderDate>' + selectedPreorderDate + '</PreOrderDate>';
+        xmlData += '<PreOrderDate>' + escapeXml(selectedPreorderDate) + '</PreOrderDate>';
     }
     xmlData += '<Items>';
     for (var j = 0; j < mealTypesList.length; j++) {
         var mealType = mealTypesList[j];
-        var menuItems = FOOD_MENU[mealType] || [];
-        menuItems.forEach(function (item) {
+        var itemsForMeal = FOOD_MENU[mealType] || [];
+        itemsForMeal.forEach(function (item) {
             var qty = selections[mealType][item.id] || 0;
             if (qty > 0) {
-                xmlData += '<Item>';
-                xmlData += '<MenuItemID>' + item.id + '</MenuItemID>';
-                xmlData += '<Quantity>' + qty + '</Quantity>';
-                xmlData += '<MealType>' + mealType + '</MealType>';
-                xmlData += '</Item>';
+                xmlData += '<Item><MenuItemID>' + escapeXml(String(item.id)) + '</MenuItemID><Quantity>' + qty + '</Quantity><MealType>' + escapeXml(mealType) + '</MealType></Item>';
             }
         });
     }
     xmlData += '</Items></Order>';
+
     var btn = document.getElementById("btnReview");
     if (btn) {
         btn.disabled = true;
         btn.innerHTML = 'Placing Order...';
     }
     ShowToast("Placing your order...", "info");
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("REQUESTINSERT")) + "&ORDERDATA=" + encodeURIComponent(Encrypt(xmlData)) + "&USERID=" + encodeURIComponent(Encrypt(currentUserId.toString()));
+    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("REQUESTINSERT")) +
+        "&ORDERDATA=" + encodeURIComponent(Encrypt(xmlData)) +
+        "&USERID=" + encodeURIComponent(Encrypt(currentUserId.toString()));
     $.ajax({
         url: url,
         type: "POST",
@@ -3660,19 +3404,15 @@ function submitFoodOrder() {
         success: function (response) {
             if (btn) {
                 btn.disabled = false;
-                btn.innerHTML = '<img src="../images/cart-icon.png" alt="" class="btn-icon"><span id="reviewBtnLabel">Submit</span><img src="../images/arrow-right.png" alt="" class="btn-icon">';
+                btn.innerHTML = '<img src="../images/cart-icon.png" alt="Cart"><span id="reviewBtnLabel">Submit</span><img src="../images/arrow-right.png" alt="Arrow">';
             }
-            var result = null;
-            if (response && response.Tables && response.Tables[0] && response.Tables[0].Rows) {
-                result = response.Tables[0].Rows[0];
-            } else if (Array.isArray(response) && response.length > 0) {
-                result = response[0];
-            }
+            var result = (response && response.Tables && response.Tables[0] && response.Tables[0].Rows)
+                ? response.Tables[0].Rows[0]
+                : (Array.isArray(response) && response.length > 0 ? response[0] : null);
             if (result && result.Status === 'Success') {
                 var orderType = isPreBook ? 'Pre-order' : 'Order';
                 ShowToast(orderType + ' placed successfully! (' + totalItems + ' items)', 'success');
                 setTimeout(function () {
-                    if (typeof LoadPatientSatisfactionData === 'function') LoadPatientSatisfactionData();
                     if (typeof LoadNotifications === 'function') LoadNotifications();
                     closeFoodOrder();
                 }, 1500);
@@ -3680,187 +3420,12 @@ function submitFoodOrder() {
                 ShowToast(result && result.Message ? result.Message : 'Failed to place order. Please try again.', 'error');
             }
         },
-        error: function (xhr, status, error) {
-            console.log("Error submitting order:", status, error);
-            console.log("Response Text:", xhr.responseText);
+        error: function () {
             if (btn) {
                 btn.disabled = false;
-                btn.innerHTML = '<img src="../images/cart-icon.png" alt="" class="btn-icon"><span id="reviewBtnLabel">Submit</span><img src="../images/arrow-right.png" alt="" class="btn-icon">';
+                btn.innerHTML = '<img src="../images/cart-icon.png" alt="Cart"><span id="reviewBtnLabel">Submit</span><img src="../images/arrow-right.png" alt="Arrow">';
             }
             ShowToast('Unable to create a request. Please try again.', 'error');
-        }
-    });
-}
-function LoadNotifications() {
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETNOTIFICATIONSLIST")) + "&MAXCOUNT=" + encodeURIComponent(Encrypt("20"));
-    $.ajax({
-        url: url,
-        type: "GET",
-        dataType: "json",
-        timeout: 5000,
-        success: function (res) {
-            RenderNotifications(res || []);
-            GetUnreadCount();
-        },
-        error: function () { }
-    });
-}
-
-function RenderNotifications(notifications) {
-    var html = '';
-    var unreadCount = 0;
-    if (notifications && notifications.length > 0) {
-        $.each(notifications, function (i, item) {
-            var isRead = item.IS_READ === true || item.IS_READ === 1;
-            if (!isRead) unreadCount++;
-            var iconClass = (item.NOTIFICATION_TYPE || 'info').toLowerCase();
-            var icon = getNotificationIcon(iconClass);
-            var notificationId = item.NOTIFICATION_ID || item.ID || i;
-            html += '<div class="notification-item' + (isRead ? ' read' : ' unread') + '" data-id="' + notificationId + '" style="display:flex;align-items:flex-start;gap:12px;padding:12px 18px;cursor:pointer;transition:all 0.2s;border-bottom:1px solid #f8fafc;position:relative;' + (!isRead ? 'background:#f0f7ff;border-left:3px solid #3b82f6;' : '') + '"><div class="notification-icon ' + iconClass + '" style="width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:' + getIconBackground(iconClass) + ';border:none;"><img src="' + icon + '" alt="' + iconClass + '" style="width:20px;height:20px;object-fit:contain;"></div><div class="notification-content" style="flex:1;min-width:0;"><div class="notification-text"><h4 style="font-size:13px;font-weight:600;color:#0f172a;margin:0 0 2px 0;">' + escapeHtml(item.NOTIFICATION_HEADER || '') + '</h4><p style="font-size:13px;color:#6b7280;margin:0;line-height:1.4;">' + escapeHtml(item.NOTIFICATION_MESSAGE || '') + '</p></div><div class="notification-time" style="font-size:11px;color:#9ca3af;margin-top:4px;">' + escapeHtml(item.TIME_AGO || '') + '</div></div>' + (!isRead ? '<span class="unread-dot" style="width:8px;height:8px;background:#3b82f6;border-radius:50%;flex-shrink:0;margin-top:4px;"></span>' : '') + '</div>';
-        });
-    } else {
-        html = '<div class="notification-item" style="text-align:center;color:#888;padding:20px;">No new notifications</div>';
-    }
-    $('#notificationList').html(html);
-    $('#notificationCount').text(unreadCount);
-    if (unreadCount > 0) {
-        $('#notificationCount').addClass('show');
-    } else {
-        $('#notificationCount').removeClass('show');
-    }
-}
-
-$(document).on('click', '.notification-item.unread[data-id]', function () {
-    var id = $(this).data('id');
-    var $this = $(this);
-    $this.removeClass('unread');
-    $this.find('.unread-dot').remove();
-    $this.css({
-        'transition': 'opacity 0.5s ease, transform 0.3s ease',
-        'opacity': '0',
-        'transform': 'translateX(20px)'
-    });
-    MarkNotificationAsRead(id);
-    setTimeout(function () {
-        $this.remove();
-        var currentCount = parseInt($('#notificationCount').text()) || 0;
-        var newCount = Math.max(0, currentCount - 1);
-        $('#notificationCount').text(newCount);
-        if (newCount <= 0) {
-            $('#notificationCount').removeClass('show');
-        }
-        if ($('.notification-item').length === 0) {
-            $('#notificationList').html('<div class="notification-item" style="text-align:center;color:#888;padding:20px;">No new notifications</div>');
-        }
-    }, 600);
-});
-
-function MarkNotificationAsRead(NotificationID) {
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("MARKNOTIFICATIONASREAD")) + "&NOTIFICATIONID=" + encodeURIComponent(Encrypt(NotificationID));
-    $.ajax({
-        url: url,
-        type: "GET",
-        dataType: "json",
-        timeout: 5000,
-        success: function (res) {
-            var currentCount = parseInt($('#notificationCount').text()) || 0;
-            var newCount = Math.max(0, currentCount - 1);
-            $('#notificationCount').text(newCount);
-            if (newCount <= 0) {
-                $('#notificationCount').removeClass('show');
-            }
-        },
-        error: function (xhr, status, error) {
-            console.log("Error marking notification as read:", error);
-        }
-    });
-}
-
-function getIconBackground(type) {
-    switch (type) {
-        case 'info': return 'rgba(37, 99, 235, 0.08)';
-        case 'success': return 'rgba(22, 163, 74, 0.08)';
-        case 'warning': return 'rgba(245, 158, 11, 0.08)';
-        case 'error': return 'rgba(239, 68, 68, 0.08)';
-        default: return 'rgba(37, 99, 235, 0.08)';
-    }
-}
-
-function getNotificationIcon(type) {
-    type = (type || '').toLowerCase();
-    switch (type) {
-        case "error": return "../images/notification/warning.png";
-        case "info": return "../images/notification/shield.png";
-        case "success": return "../images/notification/thumbs-up.png";
-        default: return "../images/notification/bell-icon.png";
-    }
-}
-
-function GetUnreadCount() {
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETUNREADNOTIFICATIONCOUNTS"));
-    $.ajax({
-        url: url,
-        type: "GET",
-        dataType: "json",
-        timeout: 5000,
-        success: function (res) {
-            if (res && res.length > 0) {
-                var count = res[0].UNREAD_COUNT || 0;
-                var $badge = $('#notificationCount');
-                if ($badge.length > 0) {
-                    $badge.text(count);
-                    if (count > 0) {
-                        $badge.addClass('show');
-                    } else {
-                        $badge.removeClass('show');
-                    }
-                }
-            } else {
-                $('#notificationCount').removeClass('show');
-            }
-        },
-        error: function () { }
-    });
-}
-function toggleFastingDateTime() {
-    var isFasting = $('#chkFasting').is(':checked');
-    if (isFasting) {
-        $('#lblFastingStatus').text('Yes').css('color', '#00a86b');
-        $('#fastingDateTimeWrap').css('display', 'flex');
-    } else {
-        $('#lblFastingStatus').text('No').css('color', '#334155');
-        $('#fastingDateTimeWrap').hide();
-        $('#txtFastStart').val('');
-        $('#txtFastEnd').val('');
-    }
-}
-function MarkAllNotificationsAsRead() {
-    var url = hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("MARKALLNOTIFICATIONSASREAD"));
-    $.ajax({
-        url: url,
-        type: "GET",
-        dataType: "json",
-        timeout: 5000,
-        success: function () {
-            $('.notification-item.unread').each(function () {
-                var $this = $(this);
-                $this.removeClass('unread');
-                $this.find('.unread-dot').remove();
-                $this.css({
-                    'background': '',
-                    'border-left': ''
-                });
-            });
-            $('#notificationCount').text(0);
-            $('#notificationCount').removeClass('show');
-            if ($('.notification-item').length === 0) {
-                $('#notificationList').html('<div class="notification-item" style="text-align:center;color:#888;padding:20px;">No new notifications</div>');
-            }
-            ShowToast('All notifications marked as read', 'success');
-            LoadNotifications();
-        },
-        error: function () {
-            ShowToast('Failed to mark all as read', 'error');
         }
     });
 }
@@ -3874,56 +3439,32 @@ function LoadCountryDropdown(selectedCountryId) {
         dataType: "json",
         success: function (res) {
             var ddl = $("#ddlCountry");
-
-            if (ddl[0] && ddl[0].sumo) {
-                ddl[0].sumo.unload();
-            }
             ddl.empty();
-            ddl.append('<option value="">Select Country</option>');
+            ddl.append('<option value="">--select--</option>');
 
             if (res && res.length > 0) {
                 $.each(res, function (i, item) {
-                    ddl.append('<option value="' + item.ID + '">' + item.CountryName + '</option>');
+                    ddl.append('<option value="' + escapeHtml(String(item.ID)) + '">' + escapeHtml(item.CountryName || '') + '</option>');
                 });
-            } else {
-                ddl.append('<option value="">No countries found</option>');
             }
 
-            ddl.SumoSelect({ placeholder: 'Select Country' });
-
-            if (selectedCountryId && selectedCountryId !== "0" && selectedCountryId !== "") {
-                var valStr = String(selectedCountryId);
-
-                setTimeout(function () {
-                    if (ddl[0] && ddl[0].sumo) {
-
-                        ddl[0].sumo.unSelectAll();
-
-                        ddl[0].sumo.selectItem(valStr);
-
-                        ddl.val(valStr);
-                    }
-                }, 50);
-            }
+            var valStr = (selectedCountryId && selectedCountryId !== "0" && selectedCountryId !== "") ? String(selectedCountryId) : "";
+            refreshSumoSelect("#ddlCountry", "--select--", valStr);
         },
-        error: function (xhr, status, error) {
-            console.log("Error loading countries:", error);
+        error: function () {
             var ddl = $("#ddlCountry");
-            if (ddl[0] && ddl[0].sumo) {
-                ddl[0].sumo.unload();
-            }
             ddl.empty();
-            ddl.append('<option value="">Error loading countries</option>');
-            ddl.SumoSelect();
+            ddl.append('<option value="">--select--</option>');
+            refreshSumoSelect("#ddlCountry", "--select--", "");
         }
     });
 }
+
 function LoadAllergyMasterPills(preselectedCsv) {
     var $container = $("#allergyPillsContainer");
     var $pillOthers = $("#pillOthers");
     if (!$container.length || !$pillOthers.length) return;
 
-    // Remove previously loaded dynamic master pills (keep #pillOthers, #customAllergyWrapper, #customAllergyTags)
     $container.children(".allergy-pill").not("#pillOthers").remove();
     $("#customAllergyTags").empty();
     $("#pillOthers").removeClass("active");
@@ -3979,11 +3520,9 @@ function LoadAllergyMasterPills(preselectedCsv) {
                     "text": allergyName
                 });
 
-                // Insert right before "Others" so "Others" always stays last
                 $pill.insertBefore($pillOthers);
             });
 
-            // Any saved allergy not in Allergy Master goes into "Others" custom tags (same behavior as before)
             preselectedList.forEach(function (savedName) {
                 if (masterNamesLower.indexOf(savedName.toLowerCase()) === -1) {
                     if (!$("#pillOthers").hasClass("active")) {
@@ -3992,51 +3531,37 @@ function LoadAllergyMasterPills(preselectedCsv) {
                     }
 
                     var tagId = "custom_" + Date.now() + Math.floor(Math.random() * 100);
-                    var tagHtml =
-                        '<span class="allergy-pill active" id="' + tagId + '" data-value="Custom:' + escapeHtml(savedName) + '" style="background: #fef2f2; border-color: #ef4444; color: #b91c1c; margin-right: 6px; margin-bottom: 6px;">' +
+                    var tagHtml = '<span class="allergy-pill active custom-tag-pill" id="' + tagId + '" data-value="Custom:' + escapeHtml(savedName) + '">' +
                         escapeHtml(savedName) + ' <i class="fa fa-times ms-1" style="cursor:pointer;" onclick="event.stopPropagation(); RemoveCustomAllergyTag(\'' + tagId + '\')"></i>' +
                         '</span>';
 
                     $("#customAllergyTags").append(tagHtml);
                 }
             });
-        },
-        error: function () {
-            console.error("Failed to load allergies from Allergy Master.");
         }
     });
 }
 
-function ShowToast(message, type) {
-    type = type || 'success';
-    var toast = $('#dashToastNotification');
-    if (toast.length === 0) {
-        $('body').append('<div class="dash-toast-notification" id="dashToastNotification"><i class="fas fa-check-circle"></i><span id="dashToastMessage"></span><button class="toast-close" onclick="HideDashToast();">&times;</button></div>');
-        toast = $('#dashToastNotification');
-    }
-    var icon = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle';
-    toast.find('i').attr('class', 'fas ' + icon);
-    toast.find('#dashToastMessage').text(message);
-    toast.removeClass('success error warning info');
-    toast.addClass(type);
-    toast.addClass('show');
-    clearTimeout(toast.data('timer'));
-    toast.data('timer', setTimeout(function () {
-        HideDashToast();
-    }, 3000));
-}
-
-function HideDashToast() {
-    var toast = $('#dashToastNotification');
-    toast.removeClass('show');
-    if (toast.data('timer')) {
-        clearTimeout(toast.data('timer'));
-        toast.data('timer', null);
-    }
-}
 function ShowModalPopUp(ModalId) {
     $('#' + ModalId).modal('show');
 }
+
 function HideModalPopUp(ModalId) {
     $('#' + ModalId).modal('hide');
+}
+
+function calculateAgeFromDOB() {
+    var dobVal = (($("#txtDOB").val() || "") + "").trim();
+    if (!dobVal) {
+        $("#txtAge").val("");
+        return;
+    }
+    var dob = new Date(dobVal);
+    var today = new Date();
+    var age = today.getFullYear() - dob.getFullYear();
+    var monthDiff = today.getMonth() - dob.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+        age--;
+    }
+    $("#txtAge").val(age >= 0 ? age : "");
 }

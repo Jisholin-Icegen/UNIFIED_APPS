@@ -971,3 +971,179 @@ function HideDashToast() {
 function InitChangePassword() {
     console.log('ChangePassword initialized');
 }
+
+var allTenants = [];
+
+function initTabs() {
+    $('#rolePageTabs .page-tab').on('click', function () {
+        var target = $(this).data('tab');
+
+        $('#rolePageTabs .page-tab').removeClass('active');
+        $(this).addClass('active');
+
+        $('.tab-pane').removeClass('active');
+        if (target === 'tenant') {
+            $('#tabTenant').addClass('active');
+            if (allTenants.length === 0) {
+                loadTenants();
+            }
+        } else {
+            $('#tabRoles').addClass('active');
+        }
+    });
+}
+
+function loadTenants(callback) {
+    $('#tblTenantBody').html(
+        '<tr><td colspan="3" style="text-align:center; padding:30px; color:#888;">' +
+        '<i class="fas fa-spinner fa-spin"></i> Loading tenants...</td></tr>'
+    );
+
+    var encProcess = Encrypt('GETHOSPITALTENANT');
+    var encAction = Encrypt('GET');
+
+    var url = hurl + 'Service/Service.aspx?Process=' + encodeURIComponent(encProcess) +
+        '&ACTION=' + encodeURIComponent(encAction);
+
+    $.ajax({
+        url: url,
+        type: 'POST',
+        data: 'pData',
+        dataType: 'json',
+        timeout: 30000,
+        success: function (response) {
+            if (response && response.length > 0) {
+                allTenants = response.map(function (item) {
+                    return {
+                        HospitalId: item.HospitalId || 0,
+                        HospitalCode: item.HospitalCode || '',
+                        DisplayName: item.DisplayName || '',
+                        LogoPath: item.LogoPath || '',
+                        IsActive: item.IsActive || 0
+                    };
+                });
+                renderTenantsTable(allTenants);
+            } else {
+                $('#tblTenantBody').html(
+                    '<tr><td colspan="3" style="text-align:center; padding:30px; color:#888;">' +
+                    'No tenants found</td></tr>'
+                );
+            }
+            if (callback) callback();
+        },
+        error: function () {
+            $('#tblTenantBody').html(
+                '<tr><td colspan="3" style="text-align:center; padding:30px; color:#888;">' +
+                'Error loading tenants</td></tr>'
+            );
+            if (callback) callback();
+        }
+    });
+}
+
+function renderTenantsTable(rows) {
+    var tbody = $('#tblTenantBody');
+    tbody.empty();
+
+    if (!rows || rows.length === 0) {
+        tbody.html(
+            '<tr><td colspan="3" style="text-align:center; padding:30px; color:#888;">' +
+            'No tenants found</td></tr>'
+        );
+        return;
+    }
+
+    rows.forEach(function (t) {
+        var logoHtml;
+        if (t.LogoPath && String(t.LogoPath).trim() !== '') {
+            var cleanPath = String(t.LogoPath).replace(/^~?\//, '');
+            logoHtml = '<img src="../' + escapeHtml(cleanPath) + '" alt="' +
+                escapeHtml(t.HospitalCode) + '" class="tenant-logo" ' +
+                'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';" />' +
+                '<span class="tenant-logo-missing" style="display:none;">No logo</span>';
+        } else {
+            logoHtml = '<span class="tenant-logo-missing">No logo</span>';
+        }
+
+        var checkedAttr = t.IsActive == 1 ? 'checked' : '';
+
+        var row = `
+            <tr data-id="${t.HospitalId}">
+                <td>${escapeHtml(t.HospitalCode || '—')}</td>
+                <td>${logoHtml}</td>
+                <td>
+                    <label class="tenant-switch">
+                        <input type="checkbox" class="tenant-active-toggle"
+                            data-id="${t.HospitalId}" ${checkedAttr} />
+                        <span class="tenant-slider"></span>
+                    </label>
+                </td>
+            </tr>
+        `;
+        tbody.append(row);
+    });
+}
+
+$(document).on('change', '.tenant-active-toggle', function () {
+    var checkbox = $(this);
+    var hospitalId = checkbox.data('id');
+    var newStatus = checkbox.is(':checked') ? '1' : '0';
+
+    checkbox.prop('disabled', true);
+
+    var encProcess = Encrypt('UPDATEHOSPITALSTATUS');
+    var encId = Encrypt(hospitalId.toString());
+    var encStatus = Encrypt(newStatus);
+
+    var url = hurl + 'Service/Service.aspx?Process=' + encodeURIComponent(encProcess) +
+        '&HOSPITALID=' + encodeURIComponent(encId) +
+        '&ISACTIVE=' + encodeURIComponent(encStatus);
+
+    $.ajax({
+        url: url,
+        type: 'POST',
+        data: 'pData',
+        dataType: 'json',
+        success: function (response) {
+            checkbox.prop('disabled', false);
+
+            var ok = false;
+            if (response && response.length > 0 && response[0].RESULT) {
+                ok = response[0].RESULT.split('_')[0] === 'TRUE';
+            }
+
+            if (!ok) {
+                checkbox.prop('checked', !checkbox.is(':checked'));
+                ShowToast('Failed to update tenant status.', 'error');
+                return;
+            }
+
+            for (var i = 0; i < allTenants.length; i++) {
+                if (allTenants[i].HospitalId == hospitalId) {
+                    allTenants[i].IsActive = newStatus === '1' ? 1 : 0;
+                    break;
+                }
+            }
+            ShowToast('Tenant status updated successfully!', 'success');
+        },
+        error: function () {
+            checkbox.prop('disabled', false);
+            checkbox.prop('checked', !checkbox.is(':checked'));
+            ShowToast('Error updating tenant status.', 'error');
+        }
+    });
+});
+
+$(function () {
+    initTabs();
+
+    $('#btnRefreshTenant').on('click', function () {
+        var btn = $(this);
+        btn.addClass('spinning');
+        allTenants = [];
+        loadTenants(function () {
+            btn.removeClass('spinning');
+            ShowToast('Tenants refreshed successfully!', 'success');
+        });
+    });
+});

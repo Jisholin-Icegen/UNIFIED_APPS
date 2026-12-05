@@ -574,7 +574,13 @@ public partial class Service : System.Web.UI.Page
             case "GETPORTERNAME":
                 data = SearchPorterName();
                 break;
+            case "GETHOSPITALTENANT":
+                data = HospitalTenant();
+                break;
 
+            case "UPDATEHOSPITALSTATUS":
+                data = UpdateHospitalStatus();
+                break;
 
 
         }
@@ -1307,6 +1313,29 @@ public partial class Service : System.Web.UI.Page
         DataSet DS = new DataSet(); DS.Tables.Add(table);
         return DS;
     }
+
+    private DataSet HospitalTenant()
+    {
+        DataSet ds = new DataSet();
+        string action = string.IsNullOrEmpty(Request.QueryString["ACTION"]) ? "GET" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ACTION"]);
+
+        DataTable dt = DataAccess.ManageHospitalTenant(action, null, null);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet UpdateHospitalStatus()
+    {
+        DataSet ds = new DataSet();
+        string action = "UPDATE";
+        string hospitalId = string.IsNullOrEmpty(Request.QueryString["HOSPITALID"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["HOSPITALID"]);
+        string isActive = string.IsNullOrEmpty(Request.QueryString["ISACTIVE"]) ? "1" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ISACTIVE"]);
+
+        DataTable dt = DataAccess.ManageHospitalTenant(action, hospitalId, isActive);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
     public DataSet GetPorterBreaks()
     {
         string Search = (string.IsNullOrEmpty(Request.QueryString["Search"])) ? string.Empty : Request.QueryString["Search"].ToString().ToUpper(),

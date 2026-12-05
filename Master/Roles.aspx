@@ -43,7 +43,7 @@
         <asp:HiddenField ID="hfUserRole" runat="server" ClientIDMode="Static" />
         <asp:HiddenField ID="hfUserName" runat="server" ClientIDMode="Static" />
 
-                <style>
+        <style>
             @keyframes tutorialBlink {
                 0%, 100% {
                     opacity: 1;
@@ -58,7 +58,7 @@
         </style>
 
         <div id="tutorialPopup"
-             style="position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); display: none; justify-content: center; align-items: center; z-index: 100001;">
+            style="position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); display: none; justify-content: center; align-items: center; z-index: 100001;">
             <div style="width: 910px; max-width: 95%; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.35);">
 
                 <div style="height: 78px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ECECEC; background: #fff;">
@@ -70,12 +70,13 @@
                         </div>
                     </div>
                     <button type="button" id="closeTutorial"
-                            style="width: 42px; height: 42px; min-width: 42px; min-height: 42px; border: none; border-radius: 50%; background: #EEF3F8; color: #6B7280; font-size: 20px; font-weight: 700; cursor: pointer; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; font-family: Arial, sans-serif;">&#10005;</button>
+                        style="width: 42px; height: 42px; min-width: 42px; min-height: 42px; border: none; border-radius: 50%; background: #EEF3F8; color: #6B7280; font-size: 20px; font-weight: 700; cursor: pointer; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; font-family: Arial, sans-serif;">
+                        &#10005;</button>
                 </div>
 
                 <div style="background: #1B1B1B; min-height: 420px; display: flex; align-items: center; justify-content: center;">
                     <video id="tutorialVideo" controls preload="metadata"
-                           style="width: 100%; display: block; background: #000; min-height: 420px; max-height: 520px;">
+                        style="width: 100%; display: block; background: #000; min-height: 420px; max-height: 520px;">
                         <source src="/videos/AdminTutorial.mp4" type="video/mp4">
                         Your browser does not support the video tag.
                     </video>
@@ -215,7 +216,7 @@
                                             <img src="../images/ServingMaster.png" alt="Serving Master"></span> Serving Master</a></li>
                                         <li><a href="../FoodDashboard/AuditLog.aspx"><span>
                                             <img src="../images/AuditLog.png" alt="Audit Log"></span> Audit Log</a></li>
- 
+
                                     </ul>
                                 </div>
                             </div>
@@ -358,109 +359,153 @@
                             </div>
                         </div>
 
-                        <div class="top-bar" style="margin-top: 45px;">
-                            <div class="top-bar-left">
-                                <h1>
-                                    <span class="icon-wrapper">
-                                        <img src="../images/roles-icon.png" alt="Role Management" class="role-management-icon" />
-                                    </span>
-                                    <span class="heading-text">Role Management</span>
-                                     <div style="display: flex; justify-content: flex-start; padding: 4px 0 10px 2px;">
+                        <div class="page-tabs" id="rolePageTabs">
+                            <button type="button" class="page-tab active" data-tab="roles">
+                                <img src="../images/UserRole.png" alt="Roles" class="page-tab-icon" />
+                                Role Management
+                            </button>
+                            <button type="button" class="page-tab" data-tab="tenant">
+                                <img src="../images/location.png" alt="Tenant" class="page-tab-icon" />
+                                Tenant Management
+                            </button>
+                        </div>
+
+                        <div id="tabRoles" class="tab-pane active">
+
+                            <div class="top-bar" style="margin-top: 45px;">
+                                <div class="top-bar-left">
+                                    <h1>
+                                        <span class="icon-wrapper">
+                                            <img src="../images/roles-icon.png" alt="Role Management" class="role-management-icon" />
+                                        </span>
+                                        <span class="heading-text">Role Management</span>
+                                        <div style="display: flex; justify-content: flex-start; padding: 4px 0 10px 2px;">
                                             <button type="button" id="watchTutorial"
                                                 title="Diet Type Management Info"
                                                 onmouseover="this.style.background='rgba(100,116,139,.18)';"
                                                 onmouseout="this.style.background='rgba(100,116,139,.10)';"
                                                 style="background: rgba(100,116,139,.10); border: 1px solid rgba(100,116,139,.18); border-radius: 20px; height: 30px; padding: 0 11px 0 8px; display: inline-flex; align-items: center; gap: 6px; color: #64748b; font-size: 12px; font-weight: 600; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; cursor: pointer; transition: .2s;">
-
-                                                <svg viewBox="0 0 24 24"
-                                                    fill="none"
-                                                    style="width: 16px; height: 16px; flex-shrink: 0;">
-                                                    <circle cx="12" cy="12" r="9"
-                                                        stroke="currentColor"
-                                                        stroke-width="2.5" />
-                                                    <path d="M12 10.5V16"
-                                                        stroke="currentColor"
-                                                        stroke-width="2.5"
-                                                        stroke-linecap="round" />
-                                                    <circle cx="12" cy="7.5" r="1.4"
-                                                        fill="currentColor" />
+                                                <svg viewBox="0 0 24 24" fill="none" style="width: 16px; height: 16px; flex-shrink: 0;">
+                                                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" />
+                                                    <path d="M12 10.5V16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                                                    <circle cx="12" cy="7.5" r="1.4" fill="currentColor" />
                                                 </svg>
-
                                                 <span>Info</span>
-
-                                            </button>
-                                </div>
-
-                                </h1>
-
-                                <p>
-                                    <i class="fas fa-info-circle" style="color: #9ca3af; margin-right: 6px; font-size: 12px;"></i>
-                                    Create and manage system roles. Assign page permissions and access levels.
-                                </p>
-                            </div>
-                            <div class="top-bar-right">
-                                <button class="btn-create-role" id="btnCreateRole">
-                                    <img src="../images/add-user.png" alt="Create Role" class="generate-icon" />
-                                    Create Role
-                                </button>
-
-                                <button type="button" class="btn-refresh" id="btnRefresh" title="Refresh">
-                                    <img src="../images/refresh-icon.png" alt="Refresh" class="refresh-icon" />
-                                    <span style="font-weight: 600;">Refresh</span>
-                                </button>
-
-                                <div class="notification-wrapper">
-                                    <div class="notification-dropdown" id="notificationDropdown">
-                                        <div class="notification-header">
-                                            <h6>Notifications</h6>
-                                            <button class="mark-all-read" id="markAllRead">
-                                                <img src="../images/check-double-icon.png" alt="Mark all as read" class="check-icon" />
-                                                Mark all as read
                                             </button>
                                         </div>
-                                        <div class="notification-list" id="notificationList">
-                                            <div style="text-align: center; padding: 20px; color: #888;">Loading...</div>
+                                    </h1>
+                                    <p>
+                                        <i class="fas fa-info-circle" style="color: #9ca3af; margin-right: 6px; font-size: 12px;"></i>
+                                        Create and manage system roles. Assign page permissions and access levels.
+                                    </p>
+                                </div>
+                                <div class="top-bar-right">
+                                    <button class="btn-create-role" id="btnCreateRole">
+                                        <img src="../images/add-user.png" alt="Create Role" class="generate-icon" />
+                                        Create Role
+                                    </button>
+                                    <button type="button" class="btn-refresh" id="btnRefresh" title="Refresh">
+                                        <img src="../images/refresh-icon.png" alt="Refresh" class="refresh-icon" />
+                                        <span style="font-weight: 600;">Refresh</span>
+                                    </button>
+                                    <div class="notification-wrapper">
+                                        <div class="notification-dropdown" id="notificationDropdown">
+                                            <div class="notification-header">
+                                                <h6>Notifications</h6>
+                                                <button class="mark-all-read" id="markAllRead">
+                                                    <img src="../images/check-double-icon.png" alt="Mark all as read" class="check-icon" />
+                                                    Mark all as read
+                                                </button>
+                                            </div>
+                                            <div class="notification-list" id="notificationList">
+                                                <div style="text-align: center; padding: 20px; color: #888;">Loading...</div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="search-bar">
-                            <div class="search-input-wrapper">
-                                <img src="../images/search-icon.png" alt="Search" class="search-icon" />
-                                <input type="text" id="txtSearchRole" autocomplete="off" placeholder="Search by role name..." />
-                            </div>
-                            <div class="filter-actions">
-                                <div class="filter-select-wrapper">
-                                    <select id="ddlStatusFilter" class="filter-select">
-                                        <option value="">All Status</option>
-                                        <option value="Active">Active</option>
-                                        <option value="Inactive">Inactive</option>
-                                    </select>
-                                    <img src="../images/dropdown-arrow.png" alt="▼" class="dropdown-icon" />
+                            <div class="search-bar">
+                                <div class="search-input-wrapper">
+                                    <img src="../images/search-icon.png" alt="Search" class="search-icon" />
+                                    <input type="text" id="txtSearchRole" autocomplete="off" placeholder="Search by role name..." />
+                                </div>
+                                <div class="filter-actions">
+                                    <div class="filter-select-wrapper">
+                                        <select id="ddlStatusFilter" class="filter-select">
+                                            <option value="">All Status</option>
+                                            <option value="Active">Active</option>
+                                            <option value="Inactive">Inactive</option>
+                                        </select>
+                                        <img src="../images/dropdown-arrow.png" alt="▼" class="dropdown-icon" />
+                                    </div>
                                 </div>
                             </div>
+
+                            <div class="roles-table-wrapper">
+                                <table class="roles-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Role Name</th>
+                                            <th>Permissions</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tblRolesBody">
+                                        <tr>
+                                            <td colspan="4" style="text-align: center; padding: 30px; color: #888;">
+                                                <i class="fas fa-spinner fa-spin"></i>Loading roles...
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
                         </div>
 
-                        <div class="roles-table-wrapper">
-                            <table class="roles-table">
-                                <thead>
-                                    <tr>
-                                        <th>Role Name</th>
-                                        <th>Permissions</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tblRolesBody">
-                                    <tr>
-                                        <td colspan="4" style="text-align: center; padding: 30px; color: #888;">
-                                            <i class="fas fa-spinner fa-spin"></i>Loading roles...
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div id="tabTenant" class="tab-pane">
+
+                            <div class="top-bar" style="margin-top: 45px;">
+                                <div class="top-bar-left">
+                                    <h1>
+                                        <span class="icon-wrapper">
+                                            <img src="../images/location.png" alt="Tenant Management" class="role-management-icon" />
+                                        </span>
+                                        <span class="heading-text">Tenant Management</span>
+                                    </h1>
+                                    <p>
+                                        <i class="fas fa-info-circle" style="color: #9ca3af; margin-right: 6px; font-size: 12px;"></i>
+                                        Manage hospital tenants, logos and activation status.
+                                    </p>
+                                </div>
+                                <div class="top-bar-right">
+                                    <button type="button" class="btn-refresh" id="btnRefreshTenant" title="Refresh">
+                                        <img src="../images/refresh-icon.png" alt="Refresh" class="refresh-icon" />
+                                        <span style="font-weight: 600;">Refresh</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="roles-table-wrapper">
+                                <table class="roles-table tenant-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Hospital Code</th>
+                                            <th>Logo</th>
+                                            <th>Active</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tblTenantBody">
+                                        <tr>
+                                            <td colspan="3" style="text-align: center; padding: 30px; color: #888;">
+                                                <i class="fas fa-spinner fa-spin"></i>Loading tenants...
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
                         </div>
 
                     </div>
