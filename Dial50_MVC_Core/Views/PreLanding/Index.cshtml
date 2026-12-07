@@ -1,4 +1,5 @@
 ﻿@model List<BedInfo>
+
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     Layout = null;
@@ -13,10 +14,13 @@
     var hospitalLogo = (ViewBag.HospitalLogo ?? "images/ihh-logo.png").ToString();
     var tenantId = (ViewBag.TenantId ?? "").ToString();
 
-    var showError = isInvalid || firstBed == null || string.IsNullOrEmpty(firstBed.PatientName);
+    var showError = isInvalid
+                    || firstBed == null
+                    || string.IsNullOrWhiteSpace(firstBed.PatientName)
+                    || string.IsNullOrWhiteSpace(bedInfoEncrypt);
 
     ViewData["Title"] = showError
-        ? "Invalid QR Code - " + hospitalName
+        ? ":: Invalid QR ::"
         : "Welcome - " + hospitalName;
 }
 <!DOCTYPE html>
@@ -26,7 +30,7 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-    <title>&#8203;</title>
+    <title>@ViewData["Title"]</title>
 
     <link rel="stylesheet" href="~/css/PreLanding.css" asp-append-version="true">
 

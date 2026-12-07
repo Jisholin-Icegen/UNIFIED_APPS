@@ -1,370 +1,490 @@
-﻿@model Dial50_MVC_Core.Models.VerificationViewModel
+﻿@using System.Globalization
+@model Dial50_MVC_Core.Models.VerificationViewModel
 @{
     Layout = null;
 
+    var ci = CultureInfo.InvariantCulture;
     var statusRaw = (Model.Status ?? "INVALID").ToUpper();
     var decisionRaw = (Model.Decision ?? "PENDING").ToUpper();
 
-    string statusColor;
-    string statusBg;
-    string statusBorder;
-    string statusIcon;
+    string statusColor, statusBg, statusBorder, statusIcon, statusHint;
 
     switch (statusRaw)
     {
         case "VALID":
-            statusColor = "#05603a"; statusBg = "#ecfdf3"; statusBorder = "#a6f4c5"; statusIcon = "✓"; break;
+            statusColor = "#05603a"; statusBg = "#ecfdf3"; statusBorder = "#a6f4c5"; statusIcon = "✓";
+            statusHint = "Check the guest's photo ID, then accept or revoke entry.";
+            break;
         case "EXPIRED":
-            statusColor = "#912018"; statusBg = "#fef3f2"; statusBorder = "#fecdca"; statusIcon = "✕"; break;
+            statusColor = "#912018"; statusBg = "#fef3f2"; statusBorder = "#fecdca"; statusIcon = "✕";
+            statusHint = "This pass is outside its validity window.";
+            break;
         case "ALREADY USED":
-            statusColor = "#93370d"; statusBg = "#fffaeb"; statusBorder = "#fedf89"; statusIcon = "!"; break;
+            statusColor = "#93370d"; statusBg = "#fffaeb"; statusBorder = "#fedf89"; statusIcon = "!";
+            statusHint = "This pass has already been used.";
+            break;
         case "REVOKED":
-            statusColor = "#7a271a"; statusBg = "#fef3f2"; statusBorder = "#fecdca"; statusIcon = "✕"; break;
+            statusColor = "#7a271a"; statusBg = "#fef3f2"; statusBorder = "#fecdca"; statusIcon = "✕";
+            statusHint = "This pass has been revoked.";
+            break;
         case "NOT YET VALID":
-            statusColor = "#1849a9"; statusBg = "#eff8ff"; statusBorder = "#b2ddff"; statusIcon = "i"; break;
+            statusColor = "#1849a9"; statusBg = "#eff8ff"; statusBorder = "#b2ddff"; statusIcon = "i";
+            statusHint = "This pass is not active yet.";
+            break;
         default:
-            statusColor = "#344054"; statusBg = "#f2f4f7"; statusBorder = "#d0d5dd"; statusIcon = "?"; break;
+            statusColor = "#344054"; statusBg = "#f2f4f7"; statusBorder = "#d0d5dd"; statusIcon = "?";
+            statusHint = "This pass could not be verified.";
+            break;
     }
 
-    string decisionColor = "#344054";
-    string decisionBg = "#f9fafb";
-    string decisionBorder = "#eaecf0";
-    string decisionIcon = "";
-    string decisionLabel = "";
+    var outcome = "";
+    if (decisionRaw == "ALLOWED") outcome = "APPROVED";
+    else if (decisionRaw == "DENIED") outcome = "REVOKED";
+    else if (statusRaw == "ALREADY USED") outcome = "APPROVED";
+    else if (statusRaw == "REVOKED") outcome = "REVOKED";
 
-    if (decisionRaw == "ALLOWED")
-    {
-        decisionColor = "#05603a";
-        decisionBg = "#ecfdf3";
-        decisionBorder = "#a6f4c5";
-        decisionIcon = "✓";
-        decisionLabel = "ENTRY ALLOWED";
-    }
-    else if (decisionRaw == "DENIED")
-    {
-        decisionColor = "#912018";
-        decisionBg = "#fef3f2";
-        decisionBorder = "#fecdca";
-        decisionIcon = "✕";
-        decisionLabel = "ENTRY DENIED";
-    }
+    var hasDecision = decisionRaw == "ALLOWED" || decisionRaw == "DENIED";
+    var decisionAllowed = decisionRaw == "ALLOWED";
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="google" content="notranslate" />
     <title>Guest Pass Verification</title>
     <style>
-        * {
+        *, *::before, *::after {
             box-sizing: border-box;
         }
 
         :root {
-            --ink-900: #101828;
-            --ink-700: #344054;
-            --ink-500: #667085;
-            --ink-400: #98a2b3;
-            --ink-200: #eaecf0;
-            --ink-100: #f2f4f7;
-            --ink-50: #f9fafb;
-            --brand-700: #6941c6;
-            --brand-600: #7f56d9;
-            --brand-500: #9b8afb;
+            --ink-900: #0f172a;
+            --ink-700: #334155;
+            --ink-500: #64748b;
+            --ink-400: #94a3b8;
+            --ink-200: #e2e8f0;
+            --ink-100: #f1f5f9;
+            --brand-700: #5b21b6;
+            --brand-600: #7c3aed;
+            --brand-500: #8b5cf6;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        html {
+            -webkit-text-size-adjust: 100%;
         }
 
         html, body {
             margin: 0;
             padding: 0;
-            background: #f7f9fc;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #eef1f7;
             color: var(--ink-900);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
         }
 
-        .page {
-            max-width: 480px;
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+
+        .shell {
+            width: 100%;
+            max-width: 520px;
             margin: 0 auto;
-            padding: 24px 20px 48px;
+            padding: calc(14px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
         }
 
-        /* ---------- STATUS BANNER ---------- */
-        .status {
+            .shell.has-bar {
+                padding-bottom: calc(112px + var(--safe-bottom));
+            }
+
+        .topbar {
             display: flex;
             align-items: center;
-            gap: 16px;
-            padding: 20px 22px;
-            background: linear-gradient(180deg, @statusBg 0%, #ffffff 100%);
-            border: 1.5px solid @statusBorder;
-            border-radius: 16px;
-            margin-bottom: 22px;
-            box-shadow: 0 1px 2px rgba(16,24,40,0.04);
-            position: relative;
+            gap: 12px;
+            padding: 6px 2px 16px;
+        }
+
+        .topbar__mark {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--brand-600), var(--brand-500));
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 6px 14px rgba(124, 58, 237, 0.3);
+        }
+
+            .topbar__mark svg {
+                width: 22px;
+                height: 22px;
+            }
+
+        .topbar__text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            line-height: 1.2;
+        }
+
+        .topbar__hint {
+            font-size: 10.5px;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            color: var(--ink-500);
+            font-weight: 700;
+        }
+
+        .topbar__title {
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: -0.2px;
+        }
+
+        .hero {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 18px;
+            border-radius: 18px;
+            background: var(--bg);
+            border: 1.5px solid var(--bd);
+            margin-bottom: 14px;
+        }
+
+        .hero__icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: #fff;
+            color: var(--c);
+            border: 2.5px solid var(--c);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
+        .hero__body {
+            min-width: 0;
+        }
+
+        .hero__label {
+            font-size: 10px;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: var(--c);
+            opacity: 0.75;
+            font-weight: 700;
+        }
+
+        .hero__value {
+            font-size: clamp(18px, 5.4vw, 22px);
+            font-weight: 800;
+            color: var(--c);
+            letter-spacing: 0.3px;
+            margin-top: 2px;
+            word-break: break-word;
+        }
+
+        .hero__hint {
+            margin: 4px 0 0;
+            font-size: 12.5px;
+            line-height: 1.4;
+            color: var(--ink-700);
+        }
+
+        .pass {
+            background: #fff;
+            border-radius: 20px;
+            border: 1px solid var(--ink-200);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
             overflow: hidden;
         }
 
-            .status::before {
-                content: "";
-                position: absolute;
-                left: 0;
-                top: 0;
-                bottom: 0;
-                width: 5px;
-                background: @statusColor;
-                opacity: 0.85;
+        .pass__head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 18px 18px 14px;
+            background: linear-gradient(135deg, var(--brand-700), var(--brand-500));
+            color: #fff;
+        }
+
+        .pass__who {
+            min-width: 0;
+        }
+
+        .pass__label {
+            font-size: 10px;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            opacity: 0.8;
+            font-weight: 700;
+        }
+
+        .pass__name {
+            font-size: clamp(20px, 6vw, 26px);
+            font-weight: 800;
+            letter-spacing: -0.4px;
+            line-height: 1.15;
+            margin-top: 4px;
+            word-break: break-word;
+        }
+
+        .pass__more {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.2);
+            font-size: 12px;
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 11px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #fff;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+            .chip svg {
+                width: 13px;
+                height: 13px;
             }
 
-        .status__icon {
+        .chip--approved {
+            background: #10b981;
+        }
+
+        .chip--revoked {
+            background: #ef4444;
+        }
+
+        .ticket {
+            position: relative;
+            padding: 16px 18px;
+            text-align: center;
+            background: #faf7ff;
+            border-bottom: 2px dashed #ddd2f7;
+        }
+
+            .ticket::before,
+            .ticket::after {
+                content: "";
+                position: absolute;
+                bottom: -9px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #eef1f7;
+            }
+
+            .ticket::before {
+                left: -8px;
+            }
+
+            .ticket::after {
+                right: -8px;
+            }
+
+        .ticket__label {
+            font-size: 10px;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: var(--ink-500);
+            font-weight: 700;
+        }
+
+        .ticket__code {
+            margin-top: 4px;
+            font-family: 'JetBrains Mono', 'SF Mono', Consolas, 'Courier New', monospace;
+            font-size: clamp(24px, 8vw, 32px);
+            font-weight: 800;
+            letter-spacing: 3px;
+            color: var(--brand-700);
+            word-break: break-all;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px 14px;
+            margin: 0;
+            padding: 20px 18px 22px;
+        }
+
+        .cell {
+            min-width: 0;
+        }
+
+        .cell--full {
+            grid-column: 1 / -1;
+        }
+
+        .cell dt {
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--ink-400);
+            font-weight: 700;
+            margin: 0 0 4px;
+        }
+
+        .cell dd {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--ink-900);
+            line-height: 1.3;
+            word-break: break-word;
+        }
+
+        .cell--time dd {
+            font-size: 14px;
+        }
+
+        .cell--time small {
+            display: block;
+            margin-top: 2px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ink-500);
+        }
+
+        .result {
+            margin-top: 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 18px;
+            border-radius: 18px;
+            background: var(--bg);
+            border: 1.5px solid var(--bd);
+        }
+
+        .result__icon {
             width: 46px;
             height: 46px;
             border-radius: 50%;
-            background: #ffffff;
-            color: @statusColor;
+            background: #fff;
+            color: var(--c);
+            border: 2.5px solid var(--c);
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 20px;
             font-weight: 800;
             flex-shrink: 0;
-            border: 2px solid @statusColor;
-            box-shadow: 0 4px 10px rgba(16,24,40,0.06);
         }
 
-        .status__copy {
-            display: flex;
-            flex-direction: column;
-            line-height: 1.2;
-            min-width: 0;
-        }
-
-        .status__label {
+        .result__label {
             font-size: 10px;
             letter-spacing: 1.8px;
             text-transform: uppercase;
-            color: @statusColor;
-            opacity: 0.7;
+            color: var(--c);
+            opacity: 0.75;
             font-weight: 700;
         }
 
-        .status__value {
-            font-size: 19px;
+        .result__value {
+            font-size: 18px;
             font-weight: 800;
-            color: @statusColor;
-            letter-spacing: 0.3px;
-            margin-top: 4px;
-        }
-
-        /* ---------- CARD ---------- */
-        .card {
-            background: #ffffff;
-            border: 1px solid var(--ink-200);
-            border-radius: 18px;
-            overflow: hidden;
-            box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px rgba(16,24,40,0.04);
-        }
-
-        .card__bar {
-            background: linear-gradient(135deg, var(--brand-700) 0%, var(--brand-500) 100%);
-            padding: 18px 22px;
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-width: 0;
-        }
-
-        .brand__mark {
-            width: 38px;
-            height: 38px;
-            border-radius: 10px;
-            background: rgba(255,255,255,0.16);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-            .brand__mark svg {
-                width: 20px;
-                height: 20px;
-            }
-
-        .brand__text {
-            display: flex;
-            flex-direction: column;
-            line-height: 1.15;
-            min-width: 0;
-        }
-
-        .brand__hint {
-            font-size: 10px;
-            letter-spacing: 1.6px;
-            opacity: 0.85;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-
-        .brand__name {
-            font-size: 15px;
-            font-weight: 700;
+            color: var(--c);
             margin-top: 2px;
         }
 
-        .status-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            background: rgba(255,255,255,0.16);
-            color: #ffffff;
-            font-size: 10.5px;
-            font-weight: 700;
-            letter-spacing: 0.8px;
-            padding: 5px 10px;
-            border-radius: 999px;
-            border: 1px solid rgba(255,255,255,0.24);
-        }
-
-            .status-chip svg {
-                width: 12px;
-                height: 12px;
-            }
-
-        /* ---------- CARD BODY ---------- */
-        .card__body {
-            padding: 24px 22px 26px;
-        }
-
-        .field {
-            margin-bottom: 20px;
-        }
-
-            .field:last-child {
-                margin-bottom: 0;
-            }
-
-        .field__label {
-            font-size: 10.5px;
-            letter-spacing: 1.6px;
-            text-transform: uppercase;
-            color: var(--ink-400);
-            font-weight: 600;
-            margin-bottom: 6px;
-        }
-
-        .field__value {
-            font-size: 22px;
-            font-weight: 700;
-            color: var(--ink-900);
-            letter-spacing: -0.3px;
-            line-height: 1.2;
-        }
-
-        .field__sub {
-            margin-top: 6px;
-            font-size: 12.5px;
+        .note {
+            margin-top: 12px;
+            padding: 13px 16px;
+            border-radius: 14px;
+            background: #fff;
+            border: 1px solid var(--ink-200);
             color: var(--ink-500);
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
+            font-size: 13px;
+            line-height: 1.5;
+            text-align: center;
         }
 
-            .field__sub .pill {
-                background: var(--ink-100);
-                color: var(--ink-700);
-                font-size: 12px;
-                padding: 3px 9px;
-                border-radius: 999px;
-                font-weight: 600;
-            }
-
-        .divider {
-            height: 1px;
-            background: var(--ink-200);
-            margin: 20px 0;
+        .foot {
+            margin-top: 18px;
+            text-align: center;
+            font-size: 11.5px;
+            color: var(--ink-400);
+            letter-spacing: 0.3px;
         }
 
-        .split {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
+        .bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 50;
+            padding: 12px 16px calc(12px + var(--safe-bottom));
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-top: 1px solid var(--ink-200);
         }
 
-            .split .field {
-                margin-bottom: 0;
-            }
-
-            .split .field__value {
-                font-size: 15px;
-                font-weight: 600;
-            }
-
-        .passcode {
-            margin-top: 4px;
-            font-family: 'JetBrains Mono', 'SF Mono', 'Courier New', monospace;
-            font-size: 26px;
-            font-weight: 700;
-            letter-spacing: 3px;
-            color: var(--brand-700);
+        .bar__inner {
+            max-width: 520px;
+            margin: 0 auto;
         }
 
-        /* ---------- ACTIONS ---------- */
-        .actions {
-            margin-top: 26px;
-        }
-
-        .actions__title {
-            font-size: 11px;
+        .bar__title {
+            text-align: center;
+            font-size: 10.5px;
             letter-spacing: 1.8px;
             text-transform: uppercase;
             color: var(--ink-500);
             font-weight: 700;
-            text-align: center;
-            margin-bottom: 16px;
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
+            margin-bottom: 10px;
         }
 
-            .actions__title::before,
-            .actions__title::after {
-                content: "";
-                flex: 1;
-                height: 1px;
-                background: linear-gradient(90deg, transparent, var(--ink-200), transparent);
-            }
-
-        .actions__row {
+        .bar__row {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 14px;
+            gap: 12px;
         }
 
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-            padding: 16px 18px;
+            gap: 8px;
+            width: 100%;
+            min-height: 52px;
+            padding: 12px 14px;
             border-radius: 14px;
-            font-size: 14.5px;
+            border: none;
+            font-family: inherit;
+            font-size: 14px;
             font-weight: 800;
             letter-spacing: 0.6px;
             text-transform: uppercase;
             cursor: pointer;
-            border: none;
-            transition: transform 0.08s ease, box-shadow 0.2s ease, background 0.15s ease;
             user-select: none;
-            width: 100%;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.08s ease, opacity 0.15s ease;
         }
 
             .btn svg {
@@ -373,318 +493,382 @@
                 stroke-width: 3;
             }
 
-            .btn:hover {
-                transform: translateY(-1px);
+            .btn:active {
+                transform: scale(0.98);
             }
 
-            .btn:active {
-                transform: translateY(0);
+            .btn:disabled {
+                opacity: 0.55;
+                cursor: not-allowed;
             }
 
         .btn--allow {
-            background: linear-gradient(180deg, #12b76a 0%, #079455 100%);
-            color: #ffffff;
-            box-shadow: 0 1px 2px rgba(16,24,40,0.1), 0 8px 20px rgba(7,148,85,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+            background: linear-gradient(180deg, #12b76a, #079455);
+            color: #fff;
+            box-shadow: 0 8px 18px rgba(7, 148, 85, 0.32);
         }
-
-            .btn--allow:hover {
-                background: linear-gradient(180deg, #14c877 0%, #07834b 100%);
-                box-shadow: 0 1px 2px rgba(16,24,40,0.1), 0 10px 24px rgba(7,148,85,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
-            }
 
         .btn--deny {
-            background: linear-gradient(180deg, #ffffff 0%, #fef3f2 100%);
+            background: #fff;
             color: #b42318;
             border: 1.5px solid #fda29b;
-            box-shadow: 0 1px 2px rgba(16,24,40,0.04), inset 0 1px 0 #ffffff;
         }
 
-            .btn--deny:hover {
-                background: linear-gradient(180deg, #fef3f2 0%, #fee4e2 100%);
-                border-color: #f97066;
-                box-shadow: 0 1px 2px rgba(16,24,40,0.06), 0 6px 16px rgba(180,35,24,0.12);
-            }
-
-        /* ---------- DECISION RESULT ---------- */
-        .decision {
-            margin-top: 22px;
-            padding: 20px 22px;
-            border-radius: 16px;
-            background: linear-gradient(180deg, @decisionBg 0%, #ffffff 100%);
-            border: 1.5px solid @decisionBorder;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            position: relative;
-            overflow: hidden;
+        .btn--ghost {
+            background: var(--ink-100);
+            color: var(--ink-700);
         }
 
-            .decision::before {
-                content: "";
-                position: absolute;
-                left: 0;
-                top: 0;
-                bottom: 0;
-                width: 5px;
-                background: @decisionColor;
-                opacity: 0.85;
+        .sheet {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.55);
+            padding: 0 12px calc(12px + var(--safe-bottom));
+        }
+
+            .sheet.is-open {
+                display: flex;
             }
 
-        .decision__icon {
-            width: 46px;
-            height: 46px;
+        .sheet__panel {
+            width: 100%;
+            max-width: 480px;
+            max-height: calc(100dvh - 24px);
+            overflow-y: auto;
+            background: #fff;
+            border-radius: 22px;
+            padding: 22px 20px 20px;
+            text-align: center;
+            animation: sheetUp 0.22s ease-out;
+        }
+
+        .sheet__icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 12px;
             border-radius: 50%;
-            background: #ffffff;
-            color: @decisionColor;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px;
+            font-size: 26px;
             font-weight: 800;
-            border: 2px solid @decisionColor;
-            box-shadow: 0 4px 10px rgba(16,24,40,0.06);
-            flex-shrink: 0;
         }
 
-        .decision__copy {
-            display: flex;
-            flex-direction: column;
-            line-height: 1.2;
-        }
-
-        .decision__label {
-            font-size: 10px;
-            letter-spacing: 1.8px;
-            text-transform: uppercase;
-            color: @decisionColor;
-            opacity: 0.7;
-            font-weight: 700;
-        }
-
-        .decision__value {
+        .sheet__title {
             font-size: 19px;
             font-weight: 800;
-            color: @decisionColor;
-            margin-top: 4px;
-            letter-spacing: 0.3px;
+            margin: 0 0 6px;
         }
 
-        .footnote {
-            margin-top: 16px;
-            padding: 14px 16px;
-            border-radius: 12px;
-            background: #ffffff;
-            border: 1px solid var(--ink-200);
+        .sheet__text {
+            font-size: 14px;
             color: var(--ink-500);
-            font-size: 13px;
-            line-height: 1.55;
-            text-align: center;
+            line-height: 1.5;
+            margin: 0 0 18px;
         }
 
-        .meta-foot {
-            margin-top: 22px;
-            text-align: center;
-            font-size: 11.5px;
-            color: var(--ink-400);
-            letter-spacing: 0.3px;
+        .sheet__row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
         }
 
-        @@media (max-width: 420px) {
-            .field__value {
-                font-size: 20px;
+        @@keyframes sheetUp {
+            from {
+                transform: translateY(24px);
+                opacity: 0;
             }
 
-            .passcode {
-                font-size: 22px;
-                letter-spacing: 2px;
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        @@media (min-width: 560px) {
+            .shell {
+                padding-top: 28px;
+            }
+
+            .sheet {
+                align-items: center;
+            }
+        }
+
+        @@media (max-width: 360px) {
+            .shell {
+                padding-left: 12px;
+                padding-right: 12px;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
             }
 
             .btn {
-                font-size: 13.5px;
-                padding: 14px 12px;
+                font-size: 13px;
+                letter-spacing: 0.3px;
             }
 
-                .btn svg {
-                    width: 16px;
-                    height: 16px;
-                }
+            .pass__head {
+                flex-direction: column;
+            }
         }
     </style>
-    <script src="~/js/language-switcher.js" asp-append-version="true"></script>
 </head>
 <body>
-    <div style="position:fixed;top:10px;inset-inline-end:10px;z-index:2000">
-        <partial name="_LanguageSwitcher" />
-    </div>
-    <div class="page">
+    <main class="shell @(Model.CanAdmit ? "has-bar" : "")">
 
-        <div class="status">
-            <div class="status__icon">@statusIcon</div>
-            <div class="status__copy">
-                <div class="status__label">Pass Status</div>
-                <div class="status__value">@statusRaw</div>
+        <header class="topbar">
+            <div class="topbar__mark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 20V7l8-4 8 4v13" />
+                    <path d="M9 20v-5h6v5" />
+                </svg>
             </div>
-        </div>
-
-        <div class="card">
-
-            <div class="card__bar">
-                <div class="brand">
-                    <div class="brand__mark">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                             stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 20V7l8-4 8 4v13" />
-                            <path d="M9 20v-5h6v5" />
-                        </svg>
-                    </div>
-                    <div class="brand__text">
-                        <span class="brand__hint">DIAL50 · HOSPITAL</span>
-                        <span class="brand__name">Visitor Pass</span>
-                    </div>
-                </div>
-                <div class="status-chip">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
-                         stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    APPROVED
-                </div>
+            <div class="topbar__text">
+                <span class="topbar__hint">DIAL50 · HOSPITAL</span>
+                <span class="topbar__title">Guest Pass Verification</span>
             </div>
+        </header>
 
-            <div class="card__body">
+        <section class="hero" style="--c:@statusColor;--bg:@statusBg;--bd:@statusBorder;">
+            <div class="hero__icon">@statusIcon</div>
+            <div class="hero__body">
+                <div class="hero__label">Pass Status</div>
+                <div class="hero__value">@statusRaw</div>
+                <p class="hero__hint">@statusHint</p>
+            </div>
+        </section>
 
-                <div class="field">
-                    <div class="field__label">Guest</div>
-                    <div class="field__value">@Model.GuestName</div>
+        <section class="pass">
+            <div class="pass__head">
+                <div class="pass__who">
+                    <div class="pass__label">Guest</div>
+                    <div class="pass__name">@Model.GuestName</div>
                     @if (!string.IsNullOrWhiteSpace(Model.AdditionalMembers))
                     {
-                        <div class="field__sub">
-                            <span class="pill">+ @Model.AdditionalMembers</span>
-                        </div>
+                        <span class="pass__more">+ @Model.AdditionalMembers</span>
                     }
                 </div>
 
-                <div class="field">
-                    <div class="field__label">Visiting</div>
-                    <div class="field__value" style="font-size:17px;">@Model.PatientName</div>
-                    <div class="field__sub">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"
+                @if (outcome == "APPROVED")
+                {
+                    <span class="chip chip--approved">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
                              stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z" />
-                            <circle cx="12" cy="10" r="2.4" />
+                            <polyline points="20 6 9 17 4 12" />
                         </svg>
-                        @Model.RoomBed
-                    </div>
-                </div>
-
-                <div class="divider"></div>
-
-                <div class="field">
-                    <div class="field__label">Request Time</div>
-                    <div class="field__value">
-                        @(Model.RequestTime.HasValue
-                                                ? Model.RequestTime.Value.ToString("dd MMM · hh:mm tt")
-                                                : "—")
-                    </div>
-                </div>
-
-                <div class="divider"></div>
-
-                <div class="split">
-                    <div class="field">
-                        <div class="field__label">Phone</div>
-                        <div class="field__value">@Model.GuestPhone</div>
-                    </div>
-                    <div class="field">
-                        <div class="field__label">Valid From</div>
-                        <div class="field__value">@Model.ValidFrom.ToString("dd MMM · hh:mm tt")</div>
-                    </div>
-                </div>
-
-                <div class="divider"></div>
-
-                <div class="field">
-                    <div class="field__label">Valid Until</div>
-                    <div class="field__value">@Model.ValidUntil.ToString("dd MMM · hh:mm tt")</div>
-                </div>
-
-                <div class="divider"></div>
-
-                <div class="field">
-                    <div class="field__label">Pass Code</div>
-                    <div class="passcode">@Model.PassCode</div>
-                </div>
-
+                        APPROVED
+                    </span>
+                }
+                else if (outcome == "REVOKED")
+                {
+                    <span class="chip chip--revoked">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                             stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18" />
+                            <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                        REVOKED
+                    </span>
+                }
             </div>
+
+            <div class="ticket">
+                <div class="ticket__label">Pass Code</div>
+                <div class="ticket__code">@Model.PassCode</div>
+            </div>
+
+            <dl class="grid">
+                <div class="cell">
+                    <dt>Visiting</dt>
+                    <dd>@Model.PatientName</dd>
+                </div>
+                <div class="cell">
+                    <dt>Room / Bed</dt>
+                    <dd>@Model.RoomBed</dd>
+                </div>
+                <div class="cell">
+                    <dt>Phone</dt>
+                    <dd>@Model.GuestPhone</dd>
+                </div>
+                <div class="cell cell--time">
+                    <dt>Requested</dt>
+                    <dd>
+                        @if (Model.RequestTime.HasValue)
+                        {
+                            @Model.RequestTime.Value.ToString("dd MMM", ci)
+                            <small>@Model.RequestTime.Value.ToString("hh:mm tt", ci)</small>
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </dd>
+                </div>
+                <div class="cell cell--time">
+                    <dt>Valid From</dt>
+                    <dd>
+                        @Model.ValidFrom.ToString("dd MMM", ci)
+                        <small>@Model.ValidFrom.ToString("hh:mm tt", ci)</small>
+                    </dd>
+                </div>
+                <div class="cell cell--time">
+                    <dt>Valid Until</dt>
+                    <dd>
+                        @Model.ValidUntil.ToString("dd MMM", ci)
+                        <small>@Model.ValidUntil.ToString("hh:mm tt", ci)</small>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        @if (!Model.CanAdmit)
+        {
+            if (hasDecision)
+            {
+                <section class="result" style="--c:@(decisionAllowed ? "#05603a" : "#912018");--bg:@(decisionAllowed ? "#ecfdf3" : "#fef3f2");--bd:@(decisionAllowed ? "#a6f4c5" : "#fecdca");">
+                    <div class="result__icon">@(decisionAllowed ? "✓" : "✕")</div>
+                    <div>
+                        <div class="result__label">Decision</div>
+                        <div class="result__value">@(decisionAllowed ? "ENTRY ALLOWED" : "ENTRY DENIED")</div>
+                    </div>
+                </section>
+
+                <div class="note">
+                    @(decisionAllowed
+                                ? "Pass has been marked as used. It cannot be scanned again."
+                                : "Pass has been revoked. It cannot be used again.")
+        </div>
+                }
+            else
+            {
+                <div class="note">Entry is not permitted with this pass.</div>
+            }
+        }
+
+        <div class="foot">
+            Security Verification · @DateTime.Now.ToString("dd MMM yyyy · HH:mm", ci)
         </div>
 
-        @if (Model.CanAdmit)
-        {
-            <form asp-controller="GuestPass" asp-action="Allow" method="post" id="allowForm">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="token" value="@Model.Token" />
-            </form>
+    </main>
 
-            <form asp-controller="GuestPass" asp-action="Deny" method="post" id="denyForm">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="token" value="@Model.Token" />
-            </form>
+    @if (Model.CanAdmit)
+    {
+        <form asp-controller="GuestPass" asp-action="Allow" method="post" id="allowForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="token" value="@Model.Token" />
+        </form>
 
-            <div class="actions">
-                <div class="actions__title">Security Decision</div>
-                <div class="actions__row">
-                    <button type="button" class="btn btn--allow"
-                            onclick="document.getElementById('allowForm').submit();">
+        <form asp-controller="GuestPass" asp-action="Deny" method="post" id="denyForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="token" value="@Model.Token" />
+        </form>
+
+        <div class="bar">
+            <div class="bar__inner">
+                <div class="bar__title">Security Decision</div>
+                <div class="bar__row">
+                    <button type="button" class="btn btn--allow" id="btnAllow">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                              stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="20 6 9 17 4 12" />
                         </svg>
-                        ACCEPT
+                        Accept
                     </button>
-
-                    <button type="button" class="btn btn--deny"
-                            onclick="document.getElementById('denyForm').submit();">
+                    <button type="button" class="btn btn--deny" id="btnDeny">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                              stroke-linecap="round" stroke-linejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18" />
                             <line x1="6" y1="6" x2="18" y2="18" />
                         </svg>
-                        REVOKE
+                        Revoke
                     </button>
                 </div>
             </div>
-        }
-        else if (decisionRaw == "ALLOWED" || decisionRaw == "DENIED")
-        {
-            <div class="decision">
-                <div class="decision__icon">@decisionIcon</div>
-                <div class="decision__copy">
-                    <div class="decision__label">Decision</div>
-                    <div class="decision__value">@decisionLabel</div>
-                </div>
-            </div>
-
-            <div class="footnote">
-                @if (decisionRaw == "ALLOWED")
-                {
-                    <span>Pass has been marked as used. It cannot be scanned again.</span>
-                }
-                else
-                {
-                    <span>Pass has been revoked. It cannot be used again.</span>
-                }
-            </div>
-        }
-        else
-        {
-            <div class="footnote">Entry is not permitted with this pass.</div>
-        }
-
-        <div class="meta-foot">
-            Security Verification · @DateTime.Now.ToString("dd MMM yyyy · HH:mm")
         </div>
 
-    </div>
+        <div class="sheet" id="confirmSheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+            <div class="sheet__panel">
+                <div class="sheet__icon" id="confirmIcon"></div>
+                <h2 class="sheet__title" id="confirmTitle"></h2>
+                <p class="sheet__text" id="confirmText"></p>
+                <div class="sheet__row">
+                    <button type="button" class="btn btn--ghost" id="confirmCancel">Cancel</button>
+                    <button type="button" class="btn" id="confirmOk">Confirm</button>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                var sheet = document.getElementById('confirmSheet');
+                var icon = document.getElementById('confirmIcon');
+                var title = document.getElementById('confirmTitle');
+                var text = document.getElementById('confirmText');
+                var ok = document.getElementById('confirmOk');
+                var cancel = document.getElementById('confirmCancel');
+                var btnAllow = document.getElementById('btnAllow');
+                var btnDeny = document.getElementById('btnDeny');
+                var pendingForm = null;
+                var submitted = false;
+
+                function open(kind) {
+                    if (submitted) return;
+                    if (kind === 'allow') {
+                        pendingForm = document.getElementById('allowForm');
+                        icon.textContent = '✓';
+                        icon.style.background = '#ecfdf3';
+                        icon.style.color = '#05603a';
+                        title.textContent = 'Allow entry?';
+                        text.textContent = 'The pass will be marked as used and cannot be scanned again.';
+                        ok.className = 'btn btn--allow';
+                        ok.textContent = 'Allow';
+                    } else {
+                        pendingForm = document.getElementById('denyForm');
+                        icon.textContent = '✕';
+                        icon.style.background = '#fef3f2';
+                        icon.style.color = '#912018';
+                        title.textContent = 'Revoke this pass?';
+                        text.textContent = 'The pass will be revoked and cannot be used again.';
+                        ok.className = 'btn btn--deny';
+                        ok.textContent = 'Revoke';
+                    }
+                    sheet.classList.add('is-open');
+                }
+
+                function close() {
+                    sheet.classList.remove('is-open');
+                    pendingForm = null;
+                }
+
+                btnAllow.addEventListener('click', function () { open('allow'); });
+                btnDeny.addEventListener('click', function () { open('deny'); });
+                cancel.addEventListener('click', close);
+
+                sheet.addEventListener('click', function (e) {
+                    if (e.target === sheet) close();
+                });
+
+                ok.addEventListener('click', function () {
+                    if (!pendingForm || submitted) return;
+                    submitted = true;
+                    ok.disabled = true;
+                    cancel.disabled = true;
+                    btnAllow.disabled = true;
+                    btnDeny.disabled = true;
+                    ok.textContent = 'Please wait...';
+                    pendingForm.submit();
+                });
+            })();
+        </script>
+    }
 
 </body>
 </html>

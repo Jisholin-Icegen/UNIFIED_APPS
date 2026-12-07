@@ -1,8 +1,11 @@
-﻿@model Dial50_MVC_Core.Models.VisitorPassViewModel
+﻿@using System.Globalization
+@model Dial50_MVC_Core.Models.VisitorPassViewModel
 @{
     Layout = null;
 
     var statusRaw = (Model.Status ?? "VALID").ToUpper();
+
+    var showBadge = statusRaw != "VALID";
 
     string badgeText;
     string badgeBg;
@@ -36,6 +39,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google" content="notranslate" />
     <title>Visitor Pass</title>
     <style>
         * {
@@ -128,7 +132,7 @@
 
         .vp-body {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-columns: 1fr 1px 1fr 1px 1fr;
         }
 
         .vp-left, .vp-middle, .vp-right {
@@ -307,12 +311,8 @@
             }
         }
     </style>
-    <script src="~/js/language-switcher.js" asp-append-version="true"></script>
 </head>
 <body>
-    <div style="position:fixed;top:10px;inset-inline-end:10px;z-index:2000">
-        <partial name="_LanguageSwitcher" />
-    </div>
     <div class="wrap">
 
         <div class="vp-card">
@@ -331,36 +331,40 @@
                         <span class="vp-title">Visitor Pass</span>
                     </div>
                 </div>
-                <div class="vp-approved" style="background:@badgeBg; color:@badgeColor;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
-                         stroke-linecap="round" stroke-linejoin="round">
-                        @if (badgeIcon == "✓")
-                        {
-                            <polyline points="20 6 9 17 4 12" />
-                        }
-                        else if (badgeIcon == "✕")
-                        {
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                        }
-                        else if (badgeIcon == "!")
-                        {
-                            <line x1="12" y1="8" x2="12" y2="13" />
-                            <circle cx="12" cy="16" r="0.6" fill="currentColor" />
-                        }
-                        else if (badgeIcon == "i")
-                        {
-                            <circle cx="12" cy="12" r="9" />
-                            <line x1="12" y1="11" x2="12" y2="16" />
-                            <circle cx="12" cy="8" r="0.5" fill="currentColor" />
-                        }
-                        else
-                        {
-                            <circle cx="12" cy="12" r="9" />
-                        }
-                    </svg>
-                    <span>@badgeText</span>
-                </div>
+
+                @if (showBadge)
+                {
+                    <div class="vp-approved" style="background:@badgeBg; color:@badgeColor;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                             stroke-linecap="round" stroke-linejoin="round">
+                            @if (badgeIcon == "✓")
+                            {
+                                <polyline points="20 6 9 17 4 12" />
+                            }
+                            else if (badgeIcon == "✕")
+                            {
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            }
+                            else if (badgeIcon == "!")
+                            {
+                                <line x1="12" y1="8" x2="12" y2="13" />
+                                <circle cx="12" cy="16" r="0.6" fill="currentColor" />
+                            }
+                            else if (badgeIcon == "i")
+                            {
+                                <circle cx="12" cy="12" r="9" />
+                                <line x1="12" y1="11" x2="12" y2="16" />
+                                <circle cx="12" cy="8" r="0.5" fill="currentColor" />
+                            }
+                            else
+                            {
+                                <circle cx="12" cy="12" r="9" />
+                            }
+                        </svg>
+                        <span>@badgeText</span>
+                    </div>
+                }
             </div>
 
             <div class="vp-body">
@@ -394,7 +398,7 @@
                         </div>
                         <div class="vp-meta__col">
                             <span class="vp-label">TIME IN</span>
-                            <strong>@Model.ValidFrom.ToString("h:mm tt")</strong>
+                            <strong>@Model.ValidFrom.ToString("h:mm tt", CultureInfo.InvariantCulture)</strong>
                         </div>
                     </div>
 
@@ -409,14 +413,14 @@
                         </span>
                         <strong>
                             @(Model.RequestTime.HasValue
-                                                        ? Model.RequestTime.Value.ToString("dd MMM yyyy · h:mm tt")
+                                                        ? Model.RequestTime.Value.ToString("dd MMM yyyy · h:mm tt", CultureInfo.InvariantCulture)
                                                         : "—")
                         </strong>
                     </div>
 
                     <div class="vp-valid">
                         <span class="vp-label">VALID UNTIL</span>
-                        <strong>@Model.ValidUntil.ToString("ddd, h:mm tt")</strong>
+                        <strong>@Model.ValidUntil.ToString("ddd, h:mm tt", CultureInfo.InvariantCulture)</strong>
                     </div>
                 </div>
 

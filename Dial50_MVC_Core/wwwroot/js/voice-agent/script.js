@@ -50,6 +50,15 @@ if (!window.APP_CONFIG) {
 
 var CFG = window.APP_CONFIG || {};
 
+var DIAL50_SCRIPT_BASE = (function () {
+    try {
+        var currentSrc = document.currentScript && document.currentScript.src;
+        return currentSrc ? currentSrc.replace(/[?#].*$/, "").replace(/[^\/]*$/, "") : "";
+    } catch (error) {
+        return "";
+    }
+})();
+
 var SESSION_SECONDS = Number(CFG.SESSION_SECONDS) || 180;
 var SAMPLE_RATE = 24000;
 var MIC_FRAME_SAMPLES = 480;
@@ -458,100 +467,843 @@ function releaseCallOwnership() {
 
 var vadCfg = (CFG && CFG.VAD) || {};
 
-class LocalVoiceActivityDetector {
-    constructor(options) {
-        options = options || {};
-        this.sampleRate = options.sampleRate || 24000;
-        this.energyThreshold = typeof options.threshold === "number" ? options.threshold : 0.01;
-        this.endThreshold = typeof options.speechEndThreshold === "number" ? options.speechEndThreshold : 0.0072;
-        this.duckingThreshold = typeof options.duckingThreshold === "number" ? options.duckingThreshold : 0.065;
-        this.duckingEndThreshold = this.duckingThreshold * 0.72;
-        this.silenceDurationMs = typeof options.silenceDurationMs === "number" ? options.silenceDurationMs : 600;
-        this.speechStartDurationMs = typeof options.speechStartDurationMs === "number" ? options.speechStartDurationMs : 180;
-        this.bargeInStartDurationMs = typeof options.bargeInStartDurationMs === "number" ? options.bargeInStartDurationMs : 220;
-        this.isSpeaking = false;
-        this.silenceTimeMs = 0;
-        this.speechTimeMs = 0;
-        this.lastRms = 0;
-    }
+var Dial50VoiceGate = (function () {
+    "use strict";
 
-    calculateRMS(samples) {
-        if (!samples || !samples.length) return 0;
-        var sumSquares = 0;
-        var count = 0;
-        for (var i = 0; i < samples.length; i += 2) {
-            var sample = samples[i];
-            sumSquares += sample * sample;
-            count++;
+    var MODEL_RATE = 16000;
+    var CHUNK = 512;
+    var CHUNK_MS = CHUNK / MODEL_RATE * 1000;
+    var SLOTS = 64;
+    var MAX_INFLIGHT = 8;
+    var HEALTH_WINDOW_CHUNKS = 156;
+
+    function engineModule() {
+        var CONTEXT = 64;
+        var CHUNK_SIZE = 512;
+        var _p = 0;
+
+        function varint(b, p) {
+            var r = 0, m = 1, x;
+            do { x = b[p++]; r += (x & 127) * m; m *= 128; } while (x & 128);
+            _p = p;
+            return r;
         }
-        if (!count) return 0;
-        var rms = Math.sqrt(sumSquares / count);
-        return samples instanceof Int16Array ? rms / 32768 : rms;
-    }
 
-    process(samples, sampleRate, onSpeechStart, onSpeechEnd, playbackActive) {
-        if (!samples || !samples.length) return;
-        var rms = this.calculateRMS(samples);
-        this.lastRms = rms;
-        var durationMs = samples.length / (sampleRate || this.sampleRate) * 1000;
-        var onset = playbackActive ? this.duckingThreshold : this.energyThreshold;
-        var sustain = playbackActive ? this.duckingEndThreshold : this.endThreshold;
-        var debounce = playbackActive ? this.bargeInStartDurationMs : this.speechStartDurationMs;
-        var voiceEnergy = rms > (this.isSpeaking ? sustain : onset);
+        function walk(b, s, e, fn) {
+            var p = s, key, f, w, v, l;
+            while (p < e) {
+                key = varint(b, p); p = _p;
+                f = Math.floor(key / 8); w = key % 8;
+                if (w === 0) { v = varint(b, p); p = _p; fn(f, w, v, v); }
+                else if (w === 2) { l = varint(b, p); p = _p; fn(f, w, p, p + l); p += l; }
+                else if (w === 1) { fn(f, w, p, p + 8); p += 8; }
+                else if (w === 5) { fn(f, w, p, p + 4); p += 4; }
+                else throw new Error("Not an ONNX protobuf file");
+            }
+        }
 
-        if (voiceEnergy) {
-            this.silenceTimeMs = 0;
-            if (!this.isSpeaking) {
-                this.speechTimeMs += durationMs;
-                if (this.speechTimeMs >= debounce) {
-                    this.isSpeaking = true;
-                    this.speechTimeMs = 0;
-                    if (typeof onSpeechStart === "function") onSpeechStart(rms);
+        function str(b, s, e) {
+            var out = "";
+            for (var i = s; i < e; i++) out += String.fromCharCode(b[i]);
+            return out;
+        }
+
+        function extractWeights(buffer) {
+            var b = new Uint8Array(buffer);
+            var graph = null;
+            walk(b, 0, b.length, function (f, w, s, e) { if (f === 7 && w === 2) graph = [s, e]; });
+            if (!graph) throw new Error("ONNX graph not found");
+
+            var thenGraph = null;
+            walk(b, graph[0], graph[1], function (f, w, s, e) {
+                if (f !== 1 || w !== 2 || thenGraph) return;
+                var op = "", attrs = [];
+                walk(b, s, e, function (nf, nw, ns, ne) {
+                    if (nf === 4 && nw === 2) op = str(b, ns, ne);
+                    else if (nf === 5 && nw === 2) attrs.push([ns, ne]);
+                });
+                if (op !== "If") return;
+                attrs.forEach(function (a) {
+                    var name = "", g = null;
+                    walk(b, a[0], a[1], function (af, aw, astart, aend) {
+                        if (af === 1 && aw === 2) name = str(b, astart, aend);
+                        else if (af === 6 && aw === 2) g = [astart, aend];
+                    });
+                    if (name === "then_branch" && g) thenGraph = g;
+                });
+            });
+            if (!thenGraph) throw new Error("Silero 16 kHz branch not found");
+
+            var weights = {};
+            walk(b, thenGraph[0], thenGraph[1], function (f, w, s, e) {
+                if (f !== 1 || w !== 2) return;
+                var op = "", outName = "", tensor = null;
+                walk(b, s, e, function (nf, nw, ns, ne) {
+                    if (nf === 2 && nw === 2 && !outName) outName = str(b, ns, ne);
+                    else if (nf === 4 && nw === 2) op = str(b, ns, ne);
+                    else if (nf === 5 && nw === 2) {
+                        walk(b, ns, ne, function (af, aw, astart, aend) {
+                            if (af === 5 && aw === 2) tensor = [astart, aend];
+                        });
+                    }
+                });
+                if (op !== "Constant" || !tensor) return;
+                var dataType = 0, raw = null;
+                walk(b, tensor[0], tensor[1], function (tf, tw, ts, te) {
+                    if (tf === 2 && tw === 0) dataType = ts;
+                    else if ((tf === 9 || tf === 4) && tw === 2) raw = [ts, te];
+                });
+                if (dataType !== 1 || !raw || (raw[1] - raw[0]) % 4) return;
+                var key = outName, at = key.indexOf("__Inline_0__");
+                if (at >= 0) key = key.slice(at + 12);
+                weights[key] = new Float32Array(b.slice(raw[0], raw[1]).buffer);
+            });
+            return weights;
+        }
+
+        function SileroEngine(w) {
+            var need = {
+                "stft.forward_basis_buffer": 258 * 256,
+                "encoder.0.reparam_conv.weight": 128 * 129 * 3, "encoder.0.reparam_conv.bias": 128,
+                "encoder.1.reparam_conv.weight": 64 * 128 * 3, "encoder.1.reparam_conv.bias": 64,
+                "encoder.2.reparam_conv.weight": 64 * 64 * 3, "encoder.2.reparam_conv.bias": 64,
+                "encoder.3.reparam_conv.weight": 128 * 64 * 3, "encoder.3.reparam_conv.bias": 128,
+                "decoder.rnn.weight_ih": 512 * 128, "decoder.rnn.weight_hh": 512 * 128,
+                "decoder.rnn.bias_ih": 512, "decoder.rnn.bias_hh": 512,
+                "decoder.decoder.2.weight": 128, "decoder.decoder.2.bias": 1
+            };
+            Object.keys(need).forEach(function (k) {
+                if (!w[k] || w[k].length !== need[k]) throw new Error("Unexpected Silero model layout: " + k);
+            });
+            this.basis = w["stft.forward_basis_buffer"];
+            this.ew = [0, 1, 2, 3].map(function (i) { return w["encoder." + i + ".reparam_conv.weight"]; });
+            this.eb = [0, 1, 2, 3].map(function (i) { return w["encoder." + i + ".reparam_conv.bias"]; });
+            this.wih = w["decoder.rnn.weight_ih"];
+            this.whh = w["decoder.rnn.weight_hh"];
+            this.bih = w["decoder.rnn.bias_ih"];
+            this.bhh = w["decoder.rnn.bias_hh"];
+            this.dw = w["decoder.decoder.2.weight"];
+            this.db = w["decoder.decoder.2.bias"][0];
+            this.x = new Float32Array(CONTEXT + CHUNK_SIZE + CONTEXT);
+            this.mag = new Float32Array(129 * 4);
+            this.a0 = new Float32Array(128 * 4);
+            this.a1 = new Float32Array(64 * 2);
+            this.a2 = new Float32Array(64);
+            this.a3 = new Float32Array(128);
+            this.gates = new Float32Array(512);
+            this.h = new Float32Array(128);
+            this.c = new Float32Array(128);
+            this.context = new Float32Array(CONTEXT);
+        }
+
+        SileroEngine.prototype.reset = function () {
+            this.h.fill(0);
+            this.c.fill(0);
+            this.context.fill(0);
+        };
+
+        function conv1dRelu(inp, cin, t, w, bias, cout, stride, out) {
+            var tout = Math.floor((t + 2 - 3) / stride) + 1;
+            for (var co = 0; co < cout; co++) {
+                for (var to = 0; to < tout; to++) {
+                    var acc = bias[co];
+                    for (var ci = 0; ci < cin; ci++) {
+                        var wb = (co * cin + ci) * 3, ib = ci * t;
+                        for (var k = 0; k < 3; k++) {
+                            var idx = to * stride + k - 1;
+                            if (idx >= 0 && idx < t) acc += w[wb + k] * inp[ib + idx];
+                        }
+                    }
+                    out[co * tout + to] = acc > 0 ? acc : 0;
                 }
             }
-        } else if (!this.isSpeaking) {
-            this.speechTimeMs = Math.max(0, this.speechTimeMs - durationMs);
-        } else {
-            this.silenceTimeMs += durationMs;
-            if (this.silenceTimeMs >= this.silenceDurationMs) {
-                this.isSpeaking = false;
-                this.silenceTimeMs = 0;
-                this.speechTimeMs = 0;
-                if (typeof onSpeechEnd === "function") onSpeechEnd(rms);
+        }
+
+        function sigmoid(v) { return 1 / (1 + Math.exp(-v)); }
+
+        SileroEngine.prototype.process = function (chunk) {
+            var x = this.x, i, j, t, c, k;
+            x.set(this.context, 0);
+            x.set(chunk, CONTEXT);
+            for (j = 0; j < CONTEXT; j++) x[CONTEXT + CHUNK_SIZE + j] = x[CONTEXT + CHUNK_SIZE - 2 - j];
+            this.context.set(x.subarray(CHUNK_SIZE, CHUNK_SIZE + CONTEXT));
+
+            var basis = this.basis, mag = this.mag;
+            for (t = 0; t < 4; t++) {
+                var base = t * 128;
+                for (c = 0; c < 129; c++) {
+                    var rr = c * 256, ri = (c + 129) * 256, re = 0, im = 0;
+                    for (k = 0; k < 256; k++) {
+                        var s = x[base + k];
+                        re += basis[rr + k] * s;
+                        im += basis[ri + k] * s;
+                    }
+                    mag[c * 4 + t] = Math.sqrt(re * re + im * im);
+                }
+            }
+
+            conv1dRelu(mag, 129, 4, this.ew[0], this.eb[0], 128, 1, this.a0);
+            conv1dRelu(this.a0, 128, 4, this.ew[1], this.eb[1], 64, 2, this.a1);
+            conv1dRelu(this.a1, 64, 2, this.ew[2], this.eb[2], 64, 2, this.a2);
+            conv1dRelu(this.a2, 64, 1, this.ew[3], this.eb[3], 128, 1, this.a3);
+
+            var f = this.a3, h = this.h, cc = this.c, g = this.gates;
+            for (i = 0; i < 512; i++) {
+                var acc = this.bih[i] + this.bhh[i];
+                var o1 = i * 128;
+                for (k = 0; k < 128; k++) acc += this.wih[o1 + k] * f[k] + this.whh[o1 + k] * h[k];
+                g[i] = acc;
+            }
+            var out = this.db;
+            for (k = 0; k < 128; k++) {
+                var ig = sigmoid(g[k]), fg = sigmoid(g[128 + k]), gg = Math.tanh(g[256 + k]), og = sigmoid(g[384 + k]);
+                var cn = fg * cc[k] + ig * gg;
+                cc[k] = cn;
+                var hn = og * Math.tanh(cn);
+                h[k] = hn;
+                if (hn > 0) out += this.dw[k] * hn;
+            }
+            return sigmoid(out);
+        };
+
+        return { extractWeights: extractWeights, SileroEngine: SileroEngine };
+    }
+
+    var E = engineModule();
+
+    function workerSource() {
+        return "var E=(" + engineModule.toString() + ")();var engine=null;" +
+            "onmessage=function(ev){var d=ev.data;try{" +
+            "if(d.t===0){engine=new E.SileroEngine(E.extractWeights(d.m));postMessage({t:0});}" +
+            "else if(d.t===1){postMessage({t:1,i:d.i,p:engine.process(d.s)});}" +
+            "else if(d.t===2){engine.reset();}" +
+            "}catch(err){postMessage({t:9,m:String(err&&err.message||err)});}};";
+    }
+
+    function now() {
+        return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    }
+
+    function num(v, d) { return typeof v === "number" && isFinite(v) ? v : d; }
+
+    var modelBuffer = null;
+    var modelPromise = null;
+
+    function fetchModel(urls) {
+        if (modelBuffer) return Promise.resolve(modelBuffer);
+        if (modelPromise) return modelPromise;
+        var list = (urls || []).filter(Boolean);
+        modelPromise = (function next(i, lastError) {
+            if (i >= list.length) {
+                return Promise.reject(new Error("Silero model not found. Tried: " + list.join(", ") + (lastError ? " (" + lastError + ")" : "")));
+            }
+            return fetch(list[i], { cache: "force-cache" })
+                .then(function (res) {
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    return res.arrayBuffer();
+                })
+                .then(function (buf) {
+                    E.extractWeights(buf);
+                    modelBuffer = buf;
+                    return buf;
+                })
+                .catch(function (err) { return next(i + 1, err && err.message ? err.message : String(err)); });
+        })(0, "");
+        modelPromise.catch(function () { modelPromise = null; });
+        return modelPromise;
+    }
+
+    function InlineBackend(engine, onCost) {
+        this.kind = "inline";
+        this.engine = engine;
+        this.onProb = null;
+        this.onCost = onCost;
+    }
+    InlineBackend.prototype.post = function (id, chunk) {
+        var t0 = now();
+        var p = this.engine.process(chunk);
+        this.onCost(now() - t0);
+        this.onProb(id, p);
+    };
+    InlineBackend.prototype.reset = function () { this.engine.reset(); };
+    InlineBackend.prototype.dispose = function () { };
+
+    function WorkerBackend(worker) {
+        this.kind = "worker";
+        this.worker = worker;
+        this.onProb = null;
+        this.onFail = null;
+        var self = this;
+        worker.onmessage = function (ev) {
+            var d = ev.data;
+            if (d.t === 1) { if (self.onProb) self.onProb(d.i, d.p); }
+            else if (d.t === 9 && self.onFail) self.onFail(d.m);
+        };
+        worker.onerror = function (ev) { if (self.onFail) self.onFail(ev && ev.message ? ev.message : "worker error"); };
+    }
+    WorkerBackend.prototype.post = function (id, chunk) {
+        var copy = new Float32Array(chunk);
+        this.worker.postMessage({ t: 1, i: id, s: copy }, [copy.buffer]);
+    };
+    WorkerBackend.prototype.reset = function () { this.worker.postMessage({ t: 2 }); };
+    WorkerBackend.prototype.dispose = function () { try { this.worker.terminate(); } catch (e) { } };
+
+    function startWorker(buffer, timeoutMs) {
+        return new Promise(function (resolve, reject) {
+            var worker = null, url = null, done = false, timer = null;
+            function fail(err) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                try { if (worker) worker.terminate(); } catch (e) { }
+                if (url) { try { URL.revokeObjectURL(url); } catch (e) { } }
+                reject(err);
+            }
+            try {
+                if (typeof Worker === "undefined" || typeof Blob === "undefined" || !URL || !URL.createObjectURL) throw new Error("Web Worker unavailable");
+                url = URL.createObjectURL(new Blob([workerSource()], { type: "text/javascript" }));
+                worker = new Worker(url);
+            } catch (err) { fail(err); return; }
+            timer = setTimeout(function () { fail(new Error("Worker start timed out")); }, timeoutMs);
+            worker.onerror = function (ev) { fail(new Error(ev && ev.message ? ev.message : "worker error")); };
+            worker.onmessage = function (ev) {
+                var d = ev.data;
+                if (done) return;
+                if (d.t === 0) {
+                    done = true;
+                    clearTimeout(timer);
+                    try { URL.revokeObjectURL(url); } catch (e) { }
+                    resolve(new WorkerBackend(worker));
+                } else if (d.t === 9) {
+                    fail(new Error(d.m));
+                }
+            };
+            try { worker.postMessage({ t: 0, m: buffer.slice(0) }); } catch (err2) { fail(err2); }
+        });
+    }
+
+    function Gate(opts) {
+        var o = opts || {};
+        this.inRate = num(o.sampleRate, 24000);
+        this.frameSamples = num(o.frameSamples, 480);
+        this.frameMs = this.frameSamples / this.inRate * 1000;
+        this.enabled = o.enabled !== false;
+        this.useWorker = o.useWorker !== false;
+        this.cfg = {
+            onThreshold: num(o.sileroOnThreshold, 0.6),
+            offThreshold: num(o.sileroOffThreshold, 0.35),
+            playbackOnThreshold: num(o.playbackOnThreshold, 0.85),
+            minSpeechMs: num(o.minSpeechMs, 96),
+            playbackMinSpeechMs: num(o.playbackMinSpeechMs, 256),
+            hangoverMs: num(o.hangoverMs, 600),
+            preRollMs: num(o.preRollMs, 320),
+            noiseMarginDb: num(o.noiseMarginDb, 10),
+            playbackMarginDb: num(o.playbackMarginDb, 20),
+            sustainMarginDb: num(o.sustainMarginDb, 5),
+            absoluteMinDb: num(o.absoluteMinDb, -66),
+            profileRangeDb: num(o.profileRangeDb, 8),
+            playbackProfileRangeDb: num(o.playbackProfileRangeDb, 8),
+            playbackTailMs: num(o.playbackTailMs, 300),
+            interruptGraceMs: num(o.interruptGraceMs, 1500),
+            failOpenMs: num(o.failOpenMs, 6000),
+            makeupTargetDb: num(o.makeupTargetDb, -24),
+            makeupMaxDb: num(o.makeupMaxDb, 18),
+            inlineBudgetMs: num(o.inlineBudgetMs, CHUNK_MS * 0.45),
+            sendSilence: o.sendSilenceWhenGated !== false,
+            makeupGain: o.makeupGain !== false
+        };
+        this.modelUrls = o.modelUrls || [];
+        this.onSpeechStart = null;
+        this.onSpeechEnd = null;
+        this.onHealth = null;
+        this.backend = null;
+        this.status = this.enabled ? "loading" : "off";
+        this.statusReason = "";
+        this.silenceFrame = new ArrayBuffer(this.frameSamples * 2);
+        this.ratio = this.inRate / MODEL_RATE;
+        this.outList = [];
+        this.lastOutSeqs = [];
+        this.slots = [];
+        for (var i = 0; i < SLOTS; i++) this.slots.push({ id: -1, rmsDb: -90, levelDb: -90 });
+        this.acc = new Float32Array(CHUNK);
+        this.preloadPromise = null;
+        this.nextId = 0;
+        this.buildResampler();
+        this.reset();
+    }
+
+    Gate.prototype.buildResampler = function () {
+        var L = 12, phases = 64;
+        this.L = L;
+        this.phases = phases;
+        this.table = null;
+        if (this.ratio === 1) return;
+        var fc = Math.min(0.5, 0.45 * MODEL_RATE / this.inRate);
+        var table = new Float32Array((phases + 1) * 2 * L);
+        for (var ph = 0; ph <= phases; ph++) {
+            var frac = ph / phases, sum = 0, base = ph * 2 * L, j;
+            for (j = -L + 1; j <= L; j++) {
+                var d = frac - j, v;
+                if (Math.abs(d) < 1e-9) v = 2 * fc;
+                else v = Math.sin(2 * Math.PI * fc * d) / (Math.PI * d);
+                v *= 0.5 * (1 + Math.cos(Math.PI * d / (L + 0.5)));
+                table[base + j + L - 1] = v;
+                sum += v;
+            }
+            for (j = 0; j < 2 * L; j++) table[base + j] /= sum;
+        }
+        this.table = table;
+    };
+
+    Gate.prototype.reset = function () {
+        this.rbuf = new Float32Array(4096);
+        this.rlen = this.L;
+        this.rpos = this.L;
+        this.accLen = 0;
+        this.preRollFrames = Math.max(1, Math.ceil(this.cfg.preRollMs / this.frameMs));
+        this.ringSize = this.preRollFrames + 1;
+        this.ringBuf = new Array(this.ringSize);
+        this.ringSeq = new Array(this.ringSize);
+        this.ringCount = 0;
+        this.ringPos = 0;
+        this.seq = 0;
+        this.lastSentSeq = -1;
+        this.open = false;
+        this.run = 0;
+        this.sinceVoiceMs = 0;
+        this.sinceCloseMs = 1e9;
+        this.sinceOpenMs = 1e9;
+        this.noiseDb = -60;
+        this.noiseSeeded = false;
+        this.r0 = -90; this.r1 = -90; this.r2 = -90;
+        this.profileDb = 0;
+        this.profileCount = 0;
+        this.gain = 1;
+        this.playback = false;
+        this.playbackHold = 0;
+        this.prob = 0;
+        this.rmsDb = -90;
+        this.elapsedMs = 0;
+        this.passThrough = false;
+        this.minValidId = this.nextId;
+        this.inflight = 0;
+        this.shed = false;
+        this.needsReset = false;
+        this.costEma = 0;
+        this.costSamples = 0;
+        this.slowRun = 0;
+        this.healthChunks = 0;
+        this.healthMax = -120;
+        this.micHealth = "unknown";
+        if (this.backend) this.backend.reset();
+    };
+
+    Gate.prototype.attachBackend = function (backend) {
+        var self = this;
+        this.backend = backend;
+        backend.onProb = function (id, p) { self.onProb(id, p); };
+        if (backend.kind === "worker") {
+            backend.onFail = function (message) {
+                self.statusReason = "Voice worker failed: " + message;
+                try { backend.dispose(); } catch (e) { }
+                if (self.backend === backend) { self.backend = null; self.inflight = 0; }
+                self.startInlineFallback();
+            };
+        }
+        this.status = "silero";
+        this.statusReason = "";
+        this.inflight = 0;
+        this.minValidId = this.nextId;
+        backend.reset();
+    };
+
+    Gate.prototype.useEngine = function (engine) {
+        var self = this;
+        this.attachBackend(new InlineBackend(engine, function (ms) { self.trackCost(ms); }));
+    };
+
+    Gate.prototype.startInlineFallback = function () {
+        if (!modelBuffer) { this.status = "unavailable"; return; }
+        try {
+            this.useEngine(new E.SileroEngine(E.extractWeights(modelBuffer)));
+        } catch (err) {
+            this.status = "unavailable";
+            this.statusReason = err && err.message ? err.message : String(err);
+        }
+    };
+
+    Gate.prototype.trackCost = function (ms) {
+        this.costSamples++;
+        this.costEma = this.costSamples === 1 ? ms : this.costEma + 0.1 * (ms - this.costEma);
+        if (this.costSamples > 12 && this.costEma > this.cfg.inlineBudgetMs) this.slowRun++;
+        else this.slowRun = 0;
+        if (this.slowRun >= 20 && this.backend && this.backend.kind === "inline") {
+            this.statusReason = "Device too slow for the voice model (" + this.costEma.toFixed(1) + " ms per 32 ms) - using the light detector.";
+            try { console.warn("[Dial50 VAD] " + this.statusReason); } catch (e) { }
+            this.backend = null;
+            this.status = "light";
+            this.inflight = 0;
+        }
+    };
+
+    Gate.prototype.preload = function () {
+        var self = this;
+        if (!this.enabled) return Promise.resolve(false);
+        if (this.backend) return Promise.resolve(true);
+        if (this.preloadPromise) return this.preloadPromise;
+        this.preloadPromise = fetchModel(this.modelUrls).then(function (buffer) {
+            if (!self.useWorker) throw new Error("worker disabled");
+            return startWorker(buffer, 8000);
+        }).then(function (backend) {
+            self.attachBackend(backend);
+            modelBuffer = null;
+            return true;
+        }, function (err) {
+            if (modelBuffer) {
+                self.startInlineFallback();
+                if (self.backend) {
+                    modelBuffer = null;
+                    return true;
+                }
+            }
+            self.status = "unavailable";
+            self.statusReason = err && err.message ? err.message : String(err);
+            try { console.error("[Dial50 VAD] " + self.statusReason + " - voice is passed through unfiltered until the model file is reachable."); } catch (e) { }
+            return false;
+        }).then(function (ok) {
+            self.preloadPromise = null;
+            return ok;
+        });
+        return this.preloadPromise;
+    };
+
+    Gate.prototype.dispose = function () {
+        if (this.backend) this.backend.dispose();
+        this.backend = null;
+    };
+
+    Gate.prototype.currentStatus = function () {
+        if (!this.enabled) return "off";
+        if (this.backend) return "silero";
+        if (this.status === "unavailable") return "off";
+        if (this.status === "light") return "light";
+        return this.passThrough ? "off" : "fallback";
+    };
+
+    Gate.prototype.fallbackProb = function (chunk, levelDb) {
+        var zc = 0;
+        for (var i = 1; i < chunk.length; i++) if ((chunk[i - 1] < 0) !== (chunk[i] < 0)) zc++;
+        var zcr = zc / chunk.length;
+        var margin = levelDb - this.noiseDb;
+        if (margin >= this.cfg.noiseMarginDb + 6 && zcr > 0.015 && zcr < 0.4) return 0.8;
+        if (margin >= this.cfg.noiseMarginDb + 2 && zcr > 0.015 && zcr < 0.4) return 0.62;
+        return 0.1;
+    };
+
+    Gate.prototype.pushSample = function (y) {
+        this.acc[this.accLen++] = y;
+        if (this.accLen === CHUNK) {
+            this.accLen = 0;
+            this.analyze(this.acc);
+        }
+    };
+
+    Gate.prototype.analyze = function (chunk) {
+        var sum = 0, i;
+        for (i = 0; i < CHUNK; i++) sum += chunk[i] * chunk[i];
+        var rmsDb = 20 * Math.log10(Math.sqrt(sum / CHUNK) + 1e-9);
+        this.r0 = this.r1; this.r1 = this.r2; this.r2 = rmsDb;
+        var levelDb = Math.max(this.r0, this.r1, this.r2);
+
+        this.healthChunks++;
+        if (rmsDb > this.healthMax) this.healthMax = rmsDb;
+        if (this.healthChunks >= HEALTH_WINDOW_CHUNKS) {
+            var h = this.healthMax < -85 ? "silent" : this.healthMax < -62 ? "very-quiet" : "ok";
+            this.healthChunks = 0;
+            this.healthMax = -120;
+            if (h !== this.micHealth) {
+                this.micHealth = h;
+                if (typeof this.onHealth === "function") this.onHealth(h);
             }
         }
-    }
 
-    reset() {
-        this.isSpeaking = false;
-        this.silenceTimeMs = 0;
-        this.speechTimeMs = 0;
-        this.lastRms = 0;
-    }
+        var id = this.nextId++;
+        var slot = this.slots[id % SLOTS];
+        slot.id = id; slot.rmsDb = rmsDb; slot.levelDb = levelDb;
+
+        var be = this.backend;
+        if (be && !this.shed && this.inflight >= MAX_INFLIGHT) {
+            this.shed = true;
+            try { console.warn("[Dial50 VAD] voice model is falling behind - temporarily using the light detector."); } catch (e) { }
+        }
+        if (be && this.shed && this.inflight === 0) {
+            this.shed = false;
+            this.needsReset = true;
+        }
+        if (be && !this.shed) {
+            if (this.needsReset) { be.reset(); this.needsReset = false; }
+            this.inflight++;
+            be.post(id, chunk);
+        } else {
+            this.decide(slot, this.fallbackProb(chunk, levelDb));
+        }
+    };
+
+    Gate.prototype.onProb = function (id, prob) {
+        if (id < this.minValidId) return;
+        if (this.inflight > 0) this.inflight--;
+        var slot = this.slots[id % SLOTS];
+        if (slot.id !== id) return;
+        this.decide(slot, prob);
+    };
+
+    Gate.prototype.decide = function (slot, prob) {
+        var cfg = this.cfg;
+        var rmsDb = slot.rmsDb, levelDb = slot.levelDb;
+        this.rmsDb = rmsDb;
+        this.prob = prob;
+
+        if (!this.open && prob < 0.3) {
+            if (!this.noiseSeeded) { this.noiseDb = rmsDb; this.noiseSeeded = true; }
+            else this.noiseDb += (rmsDb < this.noiseDb ? 0.25 : 0.03) * (rmsDb - this.noiseDb);
+            this.noiseDb = Math.max(-85, Math.min(-30, this.noiseDb));
+        }
+
+        var playback = this.playback;
+        var onThr = playback ? cfg.playbackOnThreshold : cfg.onThreshold;
+        var profileValid = this.profileCount >= 8;
+        var margin = playback && !profileValid ? cfg.playbackMarginDb : cfg.noiseMarginDb;
+        var floorDb = Math.max(cfg.absoluteMinDb, this.noiseDb + margin);
+        var range = playback ? cfg.playbackProfileRangeDb : cfg.profileRangeDb;
+        var nearOk = !profileValid || levelDb >= this.profileDb - range;
+        var candidate = prob >= onThr && levelDb >= floorDb && nearOk;
+
+        this.elapsedMs += CHUNK_MS;
+        this.sinceCloseMs += CHUNK_MS;
+        this.sinceOpenMs += CHUNK_MS;
+
+        if (!this.open) {
+            if (candidate) this.run++; else this.run = 0;
+            var need = Math.ceil((playback ? cfg.playbackMinSpeechMs : cfg.minSpeechMs) / CHUNK_MS);
+            if (this.run >= need) {
+                this.open = true;
+                this.run = 0;
+                this.sinceVoiceMs = 0;
+                this.sinceOpenMs = 0;
+                if (typeof this.onSpeechStart === "function") this.onSpeechStart(rmsDb);
+            }
+        } else {
+            var sustainFloor = Math.max(cfg.absoluteMinDb - 4, this.noiseDb + cfg.sustainMarginDb);
+            var sustainNear = !profileValid || levelDb >= this.profileDb - cfg.profileRangeDb - 6;
+            if (prob >= cfg.offThreshold && levelDb >= sustainFloor && sustainNear) this.sinceVoiceMs = 0;
+            else this.sinceVoiceMs += CHUNK_MS;
+            if (this.sinceVoiceMs >= cfg.hangoverMs) {
+                this.open = false;
+                this.sinceCloseMs = 0;
+                this.r0 = -90; this.r1 = -90; this.r2 = -90;
+                if (this.profileCount >= 8) this.profileDb -= 1;
+                if (typeof this.onSpeechEnd === "function") this.onSpeechEnd(rmsDb);
+            }
+            if (prob >= 0.8 && levelDb >= floorDb) {
+                if (this.profileCount === 0) {
+                    this.profileDb = levelDb;
+                    this.profileCount++;
+                } else if (this.profileCount < 8 || levelDb >= this.profileDb - 6) {
+                    this.profileDb += (this.profileCount < 20 ? 0.15 : 0.04) * (levelDb - this.profileDb);
+                    this.profileCount++;
+                }
+            }
+        }
+
+        if (cfg.makeupGain && this.profileCount >= 8) {
+            var wanted = Math.pow(10, Math.max(0, Math.min(cfg.makeupMaxDb, cfg.makeupTargetDb - this.profileDb)) / 20);
+            this.gain += 0.1 * (wanted - this.gain);
+        }
+    };
+
+    Gate.prototype.applyGain = function (buffer) {
+        if (this.gain < 1.05) return buffer;
+        var src = new Int16Array(buffer, 0, buffer.byteLength >> 1);
+        var out = new Int16Array(src.length), g = this.gain;
+        for (var i = 0; i < src.length; i++) {
+            var v = src[i] * g;
+            out[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+        }
+        return out.buffer;
+    };
+
+    Gate.prototype.process = function (buffer, playbackActive) {
+        var out = this.outList;
+        out.length = 0;
+        this.lastOutSeqs.length = 0;
+        if (!this.enabled || !buffer) { if (buffer) out.push(buffer); return out; }
+
+        if (!this.backend) {
+            if (this.status === "unavailable") { out.push(buffer); return out; }
+            if (this.status === "loading" && this.elapsedMs >= this.cfg.failOpenMs) this.passThrough = true;
+            if (this.passThrough) { this.elapsedMs += this.frameMs; out.push(buffer); return out; }
+        } else {
+            this.passThrough = false;
+        }
+
+        var pcm = new Int16Array(buffer, 0, buffer.byteLength >> 1);
+        if (playbackActive) this.playbackHold = this.cfg.playbackTailMs;
+        else if (this.playbackHold > 0) this.playbackHold -= this.frameMs;
+        this.playback = !!playbackActive || this.playbackHold > 0;
+
+        this.resampleInto(pcm);
+
+        var seq = this.seq++;
+        this.ringBuf[this.ringPos] = buffer;
+        this.ringSeq[this.ringPos] = seq;
+        this.ringPos = (this.ringPos + 1) % this.ringSize;
+        if (this.ringCount < this.ringSize) this.ringCount++;
+
+        if (this.open) {
+            var start = (this.ringPos - this.ringCount + this.ringSize * 2) % this.ringSize;
+            for (var r = 0; r < this.ringCount; r++) {
+                var idx = (start + r) % this.ringSize;
+                if (this.ringSeq[idx] > this.lastSentSeq) {
+                    out.push(this.applyGain(this.ringBuf[idx]));
+                    this.lastOutSeqs.push(this.ringSeq[idx]);
+                }
+            }
+            this.lastSentSeq = seq;
+        } else if (this.cfg.sendSilence) {
+            out.push(this.silenceFrame);
+        }
+        return out;
+    };
+
+    Gate.prototype.resampleInto = function (pcm) {
+        var n = pcm.length, i;
+        if (this.rlen + n > this.rbuf.length) {
+            var bigger = new Float32Array(Math.max(this.rbuf.length * 2, this.rlen + n));
+            bigger.set(this.rbuf.subarray(0, this.rlen));
+            this.rbuf = bigger;
+        }
+        var rb = this.rbuf;
+        for (i = 0; i < n; i++) rb[this.rlen + i] = pcm[i] / 32768;
+        this.rlen += n;
+
+        var L = this.L, ratio = this.ratio, table = this.table, phases = this.phases;
+        while (this.rpos + L < this.rlen) {
+            var y;
+            if (ratio === 1) {
+                y = rb[Math.floor(this.rpos)];
+            } else {
+                var n0 = Math.floor(this.rpos), frac = this.rpos - n0;
+                var ph = Math.round(frac * phases);
+                if (ph === phases) { ph = 0; n0 += 1; }
+                var tb = ph * 2 * L, s0 = n0 - L + 1;
+                y = 0;
+                for (var j = 0; j < 2 * L; j++) y += table[tb + j] * rb[s0 + j];
+            }
+            this.rpos += ratio;
+            this.pushSample(y);
+        }
+        var drop = Math.floor(this.rpos) - L;
+        if (drop > 0) {
+            rb.copyWithin(0, drop, this.rlen);
+            this.rlen -= drop;
+            this.rpos -= drop;
+        }
+    };
+
+    Gate.prototype.isOpen = function () { return this.open; };
+
+    Gate.prototype.acceptServerInterrupt = function () {
+        if (!this.enabled || this.currentStatus() === "off") return true;
+        if (this.open) return true;
+        return this.sinceCloseMs <= this.cfg.interruptGraceMs;
+    };
+
+    Gate.prototype.getState = function () {
+        return {
+            isSpeaking: this.open,
+            lastRms: Math.pow(10, this.rmsDb / 20),
+            threshold: this.cfg.onThreshold,
+            probability: this.prob,
+            levelDb: this.rmsDb,
+            noiseFloorDb: this.noiseDb,
+            speakerLevelDb: this.profileCount >= 8 ? this.profileDb : null,
+            status: this.currentStatus(),
+            engine: this.backend ? this.backend.kind : "none",
+            micHealth: this.micHealth,
+            inflight: this.inflight,
+            reason: this.statusReason
+        };
+    };
+
+    return {
+        create: function (opts) { return new Gate(opts); },
+        extractWeights: E.extractWeights,
+        SileroEngine: E.SileroEngine,
+        CHUNK: CHUNK
+    };
+})();
+
+function vadModelUrls() {
+    var list = [];
+    function add(url) { if (url && list.indexOf(url) === -1) list.push(url); }
+    if (typeof vadCfg.modelUrl === "string") add(vadCfg.modelUrl);
+    add("/models/silero-vad.onnx");
+    if (DIAL50_SCRIPT_BASE) add(DIAL50_SCRIPT_BASE + "silero-vad.onnx");
+    ["/silero-vad.onnx", "/lib/silero-vad.onnx", "/js/silero-vad.onnx",
+        "/assets/silero-vad.onnx", "/voice-agent/silero-vad.onnx"].forEach(add);
+    return list;
 }
 
-var localVad = new LocalVoiceActivityDetector({
+var voiceGate = Dial50VoiceGate.create(Object.assign({}, vadCfg, {
     sampleRate: SAMPLE_RATE,
-    threshold: typeof vadCfg.threshold === "number" ? vadCfg.threshold : 0.01,
-    speechEndThreshold: typeof vadCfg.speechEndThreshold === "number" ? vadCfg.speechEndThreshold : 0.0072,
-    duckingThreshold: typeof vadCfg.duckingThreshold === "number" ? vadCfg.duckingThreshold : 0.065,
-    silenceDurationMs: typeof vadCfg.silenceDurationMs === "number" ? vadCfg.silenceDurationMs : 600,
-    speechStartDurationMs: typeof vadCfg.speechStartDurationMs === "number" ? vadCfg.speechStartDurationMs : 180,
-    bargeInStartDurationMs: typeof vadCfg.bargeInStartDurationMs === "number" ? vadCfg.bargeInStartDurationMs : 220
-});
+    frameSamples: MIC_FRAME_SAMPLES,
+    modelUrls: vadModelUrls()
+}));
+var localVad = voiceGate;
 var localBargeIn = vadCfg.localBargeIn === true;
+var guardServerInterrupts = vadCfg.guardServerInterrupts !== false;
+
+function publishVadStatus() {
+    try {
+        document.documentElement.setAttribute("data-vad-status", voiceGate.currentStatus());
+        document.documentElement.setAttribute("data-mic-health", voiceGate.micHealth);
+    } catch (error) { }
+}
+
+voiceGate.onHealth = function (health) {
+    publishVadStatus();
+    if (health === "silent") console.warn("[Dial50 VAD] The microphone is delivering silence. Check the device microphone / browser permission.");
+    else if (health === "very-quiet") console.warn("[Dial50 VAD] The microphone signal is very quiet; the gate is boosting it.");
+};
+
+voiceGate.onSpeechStart = function (rms) { onLocalSpeechStart(rms); };
+voiceGate.onSpeechEnd = function (rms) { onLocalSpeechEnd(rms); };
+
+if (voiceGate.enabled && vadCfg.preload !== false && !isEmbeddedInUnifiedHost()) {
+    setTimeout(function () { voiceGate.preload().then(publishVadStatus); }, 800);
+}
+publishVadStatus();
+
+function isPlaybackActive() {
+    return !!(audioContext && activeSources.length > 0 && audioContext.currentTime < nextPlayTime);
+}
+
+function gateMicFrame(buffer) {
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 2) return buffer ? [buffer] : [];
+    return voiceGate.process(buffer, isPlaybackActive());
+}
 
 function processLocalVADFrame(buffer) {
-    if (!localVad || micMuted || !buffer) return;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    var samples;
-    if (buffer instanceof Int16Array) samples = buffer;
-    else if (buffer instanceof ArrayBuffer && buffer.byteLength >= 2) {
-        samples = new Int16Array(buffer, 0, Math.floor(buffer.byteLength / 2));
-    } else return;
+    return gateMicFrame(buffer);
+}
 
-    var playbackActive = !!(audioContext && activeSources.length > 0 && audioContext.currentTime < nextPlayTime);
-    localVad.process(samples, SAMPLE_RATE, onLocalSpeechStart, onLocalSpeechEnd, playbackActive);
+function shouldHonorServerInterrupt(msg) {
+    if (!guardServerInterrupts) return true;
+    if (msg.type === "interrupt") {
+        var reason = String(msg.reason || msg.cause || msg.source || "");
+        if (reason && !/speech|user|barge|vad|voice/i.test(reason)) return true;
+    }
+    return voiceGate.acceptServerInterrupt();
 }
 
 function onLocalSpeechStart(rms) {
@@ -670,6 +1422,80 @@ function flushPlayback() {
     nextPlayTime = audioContext ? audioContext.currentTime : 0;
 }
 
+function createAudioContext() {
+    var Ctor = window.AudioContext || window.webkitAudioContext;
+    try {
+        return new Ctor({ sampleRate: SAMPLE_RATE });
+    } catch (error) {
+        return new Ctor();
+    }
+}
+
+async function openMicrophoneStream() {
+    var echo = vadCfg.echoCancellation !== false;
+    var suppress = vadCfg.noiseSuppression !== false;
+    var attempts = [
+        { channelCount: 1, sampleRate: SAMPLE_RATE, echoCancellation: echo, noiseSuppression: suppress, autoGainControl: false, voiceIsolation: true },
+        { channelCount: 1, echoCancellation: echo, noiseSuppression: suppress, autoGainControl: false },
+        { echoCancellation: echo, noiseSuppression: suppress },
+        true
+    ];
+    var lastError = null;
+    for (var i = 0; i < attempts.length; i++) {
+        try {
+            return await navigator.mediaDevices.getUserMedia({ audio: attempts[i] });
+        } catch (error) {
+            lastError = error;
+            var name = error && error.name;
+            if (name === "NotAllowedError" || name === "SecurityError" || name === "AbortError") break;
+            console.warn("Microphone request " + (i + 1) + " failed (" + (name || error) + "), trying simpler settings.");
+        }
+    }
+    throw lastError;
+}
+
+function createScriptMicTap(context) {
+    var node = context.createScriptProcessor(2048, 1, 1);
+    var ratio = context.sampleRate / SAMPLE_RATE;
+    var frame = new Int16Array(MIC_FRAME_SAMPLES);
+    var count = 0;
+    var pos = 0;
+    var prev = 0;
+    var muted = false;
+    node.port = {
+        onmessage: null,
+        postMessage: function (message) {
+            if (message && "muted" in message) muted = !!message.muted;
+        }
+    };
+    node.onaudioprocess = function (event) {
+        var input = event.inputBuffer.getChannelData(0);
+        if (!input || !input.length) return;
+        while (pos < input.length - 1) {
+            var i = Math.floor(pos);
+            var frac = pos - i;
+            var a = i < 0 ? prev : input[i];
+            var b = input[i + 1];
+            var value = 0;
+            if (!muted) {
+                var s = Math.max(-1, Math.min(1, a + (b - a) * frac));
+                value = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            frame[count++] = value;
+            if (count === frame.length) {
+                var out = frame.buffer;
+                frame = new Int16Array(MIC_FRAME_SAMPLES);
+                count = 0;
+                if (node.port.onmessage) node.port.onmessage({ data: out });
+            }
+            pos += ratio;
+        }
+        pos -= input.length;
+        prev = input[input.length - 1];
+    };
+    return node;
+}
+
 async function startMicrophone() {
     var hasLiveMicrophone = mediaStream && mediaStream.getAudioTracks().some(function (track) {
         return track.readyState === "live" && track.enabled;
@@ -680,7 +1506,7 @@ async function startMicrophone() {
     }
 
     stopMicrophone();
-    audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SAMPLE_RATE });
+    audioContext = createAudioContext();
     if (audioContext.state === "suspended") await audioContext.resume();
 
     var ctxRef = audioContext;
@@ -696,44 +1522,50 @@ async function startMicrophone() {
     speakerGainNode.connect(audioContext.destination);
     nextPlayTime = audioContext.currentTime;
 
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-            channelCount: 1,
-            sampleRate: SAMPLE_RATE,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-        }
-    });
+    mediaStream = await openMicrophoneStream();
 
     if (audioContext.sampleRate !== SAMPLE_RATE) {
         console.warn("AudioContext runs at " + audioContext.sampleRate + " Hz — resampling mic to " + SAMPLE_RATE + " Hz.");
     }
 
-    var blobUrl = URL.createObjectURL(new Blob([MIC_WORKLET_SOURCE], { type: "application/javascript" }));
-    try {
-        await audioContext.audioWorklet.addModule(blobUrl);
-    } finally {
-        URL.revokeObjectURL(blobUrl);
+    var useWorklet = !!(audioContext.audioWorklet && typeof AudioWorkletNode !== "undefined");
+    if (useWorklet) {
+        var blobUrl = URL.createObjectURL(new Blob([MIC_WORKLET_SOURCE], { type: "application/javascript" }));
+        try {
+            await audioContext.audioWorklet.addModule(blobUrl);
+        } catch (error) {
+            useWorklet = false;
+            console.warn("AudioWorklet could not start, using the compatibility microphone path:", error && error.message ? error.message : error);
+        } finally {
+            URL.revokeObjectURL(blobUrl);
+        }
     }
 
     micSource = audioContext.createMediaStreamSource(mediaStream);
-    micNode = new AudioWorkletNode(audioContext, "mic-processor", {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        outputChannelCount: [1],
-        processorOptions: {
-            inputRate: audioContext.sampleRate,
-            targetRate: SAMPLE_RATE,
-            frameSize: MIC_FRAME_SAMPLES
-        }
-    });
+    if (useWorklet) {
+        micNode = new AudioWorkletNode(audioContext, "mic-processor", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [1],
+            processorOptions: {
+                inputRate: audioContext.sampleRate,
+                targetRate: SAMPLE_RATE,
+                frameSize: MIC_FRAME_SAMPLES
+            }
+        });
+    } else {
+        micNode = createScriptMicTap(audioContext);
+    }
     micNode.port.postMessage({ muted: micMuted });
+    voiceGate.reset();
+    voiceGate.preload().then(publishVadStatus);
+    publishVadStatus();
     micNode.port.onmessage = function (e) {
-        processLocalVADFrame(e.data);
-
-        if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 1024 * 1024) {
-            try { ws.send(e.data); } catch (err) { }
+        var frames = gateMicFrame(e.data);
+        if (!frames.length || !ws || ws.readyState !== WebSocket.OPEN) return;
+        for (var f = 0; f < frames.length; f++) {
+            if (ws.bufferedAmount >= 1024 * 1024) break;
+            try { ws.send(frames[f]); } catch (err) { }
         }
     };
 
@@ -754,7 +1586,7 @@ function stopMicrophone() {
     if (localVad) localVad.reset();
     if (micSource) { micSource.disconnect(); micSource = null; }
     if (highPassNode) { highPassNode.disconnect(); highPassNode = null; }
-    if (micNode) { micNode.port.onmessage = null; micNode.disconnect(); micNode = null; }
+    if (micNode) { micNode.port.onmessage = null; micNode.onaudioprocess = null; micNode.disconnect(); micNode = null; }
     if (micSink) { micSink.disconnect(); micSink = null; }
     if (mediaStream) { mediaStream.getTracks().forEach(function (t) { t.stop(); }); mediaStream = null; }
     if (audioContext) {
@@ -1019,6 +1851,7 @@ async function connectToAvatarBackend() {
                 case "interrupt":
                 case "speech_started":
                 case "input_audio_buffer.speech_started":
+                    if (!shouldHonorServerInterrupt(msg)) break;
                     flushPlayback();
                     setCallStatus("listening");
                     if (farewellEndTimer) scheduleFarewellEnd(FAREWELL_INTERRUPT_DELAY_MS);
@@ -1449,9 +2282,11 @@ window.sendVoiceAgentMessage = function (message) {
 };
 
 window.Dial50VAD = {
-    Detector: LocalVoiceActivityDetector,
-    instance: localVad,
+    Detector: Dial50VoiceGate,
+    instance: voiceGate,
+    gate: voiceGate,
     processFrame: processLocalVADFrame,
-    reset: function () { localVad.reset(); },
-    getState: function () { return { isSpeaking: localVad.isSpeaking, lastRms: localVad.lastRms, threshold: localVad.energyThreshold }; }
+    reset: function () { voiceGate.reset(); },
+    getState: function () { return voiceGate.getState(); },
+    status: function () { return voiceGate.currentStatus(); }
 };

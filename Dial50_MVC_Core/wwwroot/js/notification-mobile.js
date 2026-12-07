@@ -13,9 +13,6 @@
         });
     }
 
-    // The notification endpoints are tenant-aware. Pass XTenantID in the query string so they keep
-    // working when a tab was opened without the tenant id in its URL and the session has not been
-    // populated yet (otherwise the server throws and the drawer shows the connection error).
     function apiUrl(path) {
         var tenantId = (window.BedContext && window.BedContext.get
             ? window.BedContext.get().tenantId : '')
@@ -75,6 +72,8 @@
         refreshMarkAllReadState();
     }
 
+    var lastNotificationsSig = null;
+
     function showEmptyState() {
         lastNotificationsSig = null;
         currentNotifications = [];
@@ -89,8 +88,6 @@
     }
 
     function showNotificationError() {
-        // Background refreshes must not fill a closed drawer with a stale error. When the user
-        // actually opens the drawer we reload, so a transient failure is retried then.
         if (!$('#mobileDrawer').hasClass('open')) return;
         lastNotificationsSig = null;
         $('#mobileNotificationList').html(
@@ -190,9 +187,7 @@
         return true;
     }
 
-    var lastNotificationsSig = null;
     function renderMobileNotifications(notifications) {
-
         var sig = JSON.stringify(notifications);
         if (sig === lastNotificationsSig) return;
         lastNotificationsSig = sig;
@@ -206,7 +201,7 @@
         var html = [];
 
         notifications.forEach(function (item, index) {
-            var read = isNotificationRead(item.iS_READ || item.IS_READ);
+            var read = isNotificationRead(item.iS_READ !== undefined ? item.iS_READ : item.IS_READ);
             var notificationId = item.ID || item.id;
             var id = item.ordeR_ID || item.ORDER_ID || '';
             var orderCode = item.ordeR_CODE || item.ORDER_CODE || 'Information';
@@ -360,6 +355,7 @@
                 refreshMarkAllReadState();
                 return;
             }
+
             $('#mobileNotificationList .order-card.unread')
                 .removeClass('unread')
                 .addClass('read');
@@ -439,8 +435,6 @@
 
         currentRoomNo = currentRoomNo || resolveRoomNo();
         if (action.action === 'notification.list') {
-            // Loading the list for the assistant must never change the UI by itself.
-            // The drawer is user-owned: only the bell button opens it.
             loadMobileNotifications().done(function () {
                 finish(true, {
                     unreadCount: parseInt($('#mobileBadgeCount').text(), 10) || 0,
@@ -554,7 +548,6 @@
         }
 
         if (!document.hidden) {
-/*            console.log('[Notify] Page is visible — skipping OS notification.');*/
             return;
         }
 
@@ -565,8 +558,6 @@
                 tag: String(notification.id || notification.ID || Date.now()),
                 renotify: false
             });
-
-/*            console.log('[Notify] new Notification() created successfully.');*/
 
             browserNotification.onclick = function () {
                 window.focus();
@@ -610,11 +601,6 @@
         return window.currentRoomNo || '';
     }
 
-    // While a voice call is live the Home shell owns notifications: unified child
-    // pages load inside iframes and must not each fire GetUnreadCount/GetTotalCount
-    // on every navigation. sessionStorage is shared with same-origin iframes, so the
-    // flag set by voice-agent/script.js is visible here. The drawer still loads on
-    // demand when the user (or notification.* action) opens it.
     function voiceCallActive() {
         try { return sessionStorage.getItem('dial50_voice_call_active') === '1'; } catch (e) { return false; }
     }
@@ -633,12 +619,9 @@
                 getActiveCount();
                 if (window.PushClient && currentRoomNo) {
                     PushClient.init(currentRoomNo);
-                    /*console.log('[Notify] PushClient.init called for room:', currentRoomNo);*/
 
                     if ('serviceWorker' in navigator) {
                         navigator.serviceWorker.addEventListener('message', function (event) {
-                            /*console.log('[Notify] Message from Service Worker:', event.data);*/
-
                             if (event.data && event.data.type === 'push-received') {
 
                                 showBrowserNotification(event.data.payload);
@@ -649,7 +632,8 @@
 
                             }
                         });
-                    }                } else {
+                    }
+                } else {
                     console.warn('[Notify] PushClient.init skipped. PushClient:', !!window.PushClient, '| currentRoomNo:', currentRoomNo);
                 }
             }
@@ -696,7 +680,6 @@
             e.preventDefault();
 
             var $item = $(this);
-
             if ($item.hasClass('unread')) {
                 $item.removeClass('unread').addClass('read');
                 markNotificationAsRead($item.data('notification-id'));

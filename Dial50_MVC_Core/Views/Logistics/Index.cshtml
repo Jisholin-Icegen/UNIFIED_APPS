@@ -51,14 +51,15 @@
             overflow-y: auto !important;
             overflow-x: hidden !important;
             -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
             width: 100% !important;
             display: grid !important;
             align-content: start !important;
             align-items: start !important;
-            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)) !important;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
             grid-auto-rows: auto !important;
-            gap: 16px !important;
-            padding: 16px !important;
+            gap: 14px !important;
+            padding: 14px !important;
             padding-bottom: calc(32px + env(safe-area-inset-bottom)) !important;
             box-sizing: border-box !important;
         }
@@ -76,13 +77,13 @@
     html body #servicesContainer > .care-card,
     html body #servicesContainer > .service-card {
         height: auto !important;
-        min-height: 160px !important;
+        min-height: 150px !important;
         aspect-ratio: auto !important;
         display: flex !important;
         flex-direction: column !important;
         justify-content: center !important;
         align-items: center !important;
-        padding: 24px 16px !important;
+        padding: 20px 14px !important;
         background-color: #ffffff !important;
         border-radius: 16px !important;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
@@ -95,6 +96,13 @@
         html body #servicesContainer > .service-card:active {
             transform: scale(0.98) !important;
         }
+
+    @@media (max-width: 340px) {
+        #servicesContainer,
+        .app-wrapper > .content {
+            grid-template-columns: 1fr !important;
+        }
+    }
 
     @@media (min-width: 600px) {
         #servicesContainer {
@@ -334,11 +342,11 @@
                         <span class="vp-title">Visitor Pass</span>
                     </div>
                 </div>
-                <div class="vp-approved">
-                    <svg viewBox="0 0 24 24" fill="none">
+                <div class="vp-approved" id="sentPassBadge" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" id="sentPassBadgeIcon">
                         <polyline points="20 6 9 17 4 12" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
-                    <span>APPROVED</span>
+                    <span id="sentPassBadgeText">APPROVED</span>
                 </div>
             </div>
             <div class="vp-body">
@@ -387,7 +395,7 @@
                             <strong id="sentTimeIn">-</strong>
                         </div>
                     </div>
-                    <div class="vp-valid">
+                    <div class="vp-valid is-hidden" id="sentValidUntilBlock">
                         <span class="vp-label">
                             <svg viewBox="0 0 24 24" fill="none">
                                 <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6" />
@@ -461,6 +469,48 @@
         </button>
     </div>
 </div>
+
+<script>
+    (function () {
+        var APPROVED = ['APPROVED', 'ALLOWED', 'ALREADY USED', 'USED', 'ACCEPTED'];
+        var REVOKED = ['REVOKED', 'DENIED', 'DECLINED', 'REJECTED', 'CANCELLED', 'CANCELED'];
+        var CHECK = '<polyline points="20 6 9 17 4 12" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />';
+        var CROSS = '<line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="3" stroke-linecap="round" /><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />';
+
+        function setGuestPassStatus(status) {
+            var badge = document.getElementById('sentPassBadge');
+            var text = document.getElementById('sentPassBadgeText');
+            var icon = document.getElementById('sentPassBadgeIcon');
+            var validBlock = document.getElementById('sentValidUntilBlock');
+            if (!badge) return;
+
+            var s = String(status || '').trim().toUpperCase();
+            var kind = APPROVED.indexOf(s) !== -1 ? 'approved' : (REVOKED.indexOf(s) !== -1 ? 'revoked' : '');
+
+            if (!kind) {
+                badge.hidden = true;
+                badge.classList.remove('vp-approved--revoked');
+                if (validBlock) validBlock.classList.add('is-hidden');
+                return;
+            }
+
+            badge.hidden = false;
+            badge.classList.toggle('vp-approved--revoked', kind === 'revoked');
+            if (text) text.textContent = kind === 'approved' ? 'APPROVED' : 'REVOKED';
+            if (icon) icon.innerHTML = kind === 'approved' ? CHECK : CROSS;
+            if (validBlock) validBlock.classList.remove('is-hidden');
+        }
+
+        window.setGuestPassStatus = setGuestPassStatus;
+
+        var sentModal = document.getElementById('guestPassSentModal');
+        if (sentModal && window.MutationObserver) {
+            new MutationObserver(function () {
+                if (!sentModal.classList.contains('is-open')) setGuestPassStatus('');
+            }).observe(sentModal, { attributes: true, attributeFilter: ['class'] });
+        }
+    })();
+</script>
 
 <script>
     var curpage = window.location.pathname.split("/").filter(Boolean).pop();

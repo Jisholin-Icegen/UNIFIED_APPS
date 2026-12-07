@@ -395,6 +395,7 @@ wwwroot\js\unified-ai-test.js
 wwwroot\js\unified-voice-nav.js
 wwwroot\js\video-ai\config.js
 wwwroot\js\video-ai\video-script.js
+wwwroot\js\voice-agent\bar-status-sync.js
 wwwroot\js\voice-agent\config.example.js
 wwwroot\js\voice-agent\config.js
 wwwroot\js\voice-agent\script.js

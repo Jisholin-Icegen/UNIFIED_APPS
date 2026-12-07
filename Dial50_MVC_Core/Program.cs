@@ -126,6 +126,10 @@ app.UseStaticFiles(new StaticFileOptions
             ctx.Context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
             ctx.Context.Response.Headers["Service-Worker-Allowed"] = "/";
         }
+        else if (ctx.File.Name.EndsWith(".onnx", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=2592000";
+        }
     }
 });
 
