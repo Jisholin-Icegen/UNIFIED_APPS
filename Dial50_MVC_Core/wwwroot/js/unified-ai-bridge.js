@@ -8,7 +8,6 @@
     var SESSION_KEY = "dial50_ai_bridge_session";
     var DEVICE_KEY = "dial50_ai_device_id";
 
-    var MAX_RECONNECTS = 0;
     var RECONNECT_DELAY_MS = 1500;
     var CONNECT_TIMEOUT_MS = 15000;
 
@@ -109,7 +108,6 @@
         return url.toString();
     }
 
-
     function clearReconnectTimer() {
         if (reconnectTimer) {
             clearTimeout(reconnectTimer);
@@ -125,15 +123,15 @@
     }
 
     function scheduleReconnect() {
-        if (MAX_RECONNECTS <= 0) return;
-        if (!wantsConnection() || reconnectTimer || reconnectCount >= MAX_RECONNECTS) return;
+        if (!wantsConnection() || reconnectTimer) return;
         reconnectCount += 1;
-        console.warn("[UnifiedAIBridge] Reconnect " + reconnectCount + "/" + MAX_RECONNECTS + " in " + RECONNECT_DELAY_MS + "ms");
+        var delay = Math.min(RECONNECT_DELAY_MS * Math.pow(2, Math.min(reconnectCount - 1, 5)), 30000);
+        console.warn("[UnifiedAIBridge] Reconnect attempt " + reconnectCount + " in " + delay + "ms");
         reconnectTimer = setTimeout(function () {
             reconnectTimer = null;
             attempted = false;
             openSocket();
-        }, RECONNECT_DELAY_MS);
+        }, delay);
     }
 
     function transmit(text) {
@@ -311,7 +309,6 @@
         clearReconnectTimer();
 
         var targetUrl = wsUrl();
-        //console.log("[UnifiedAIBridge] Connecting WebSocket:", targetUrl);
 
         var socket;
         try {
@@ -334,7 +331,7 @@
         socket.onopen = function () {
             if (ws !== socket) return;
             clearConnectTimer();
-            /*            console.log("[UnifiedAIBridge] WebSocket connected (session_id=" + sessionId + ", bed_id=" + bedId() + ")");*/
+
             connected = true;
             reconnectCount = 0;
 

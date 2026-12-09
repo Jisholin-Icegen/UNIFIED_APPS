@@ -72,6 +72,8 @@ var MAX_APP_MESSAGE_CHARS = Number(CFG.MAX_APP_MESSAGE_CHARS) || 16000;
 var APP_MESSAGE_DELAY_MS = CFG.APP_MESSAGE_DELAY_MS !== undefined ? Number(CFG.APP_MESSAGE_DELAY_MS) : 800;
 
 var MAX_WS_BUFFERED_BYTES = 256 * 1024;
+var MAX_MIC_BACKLOG_BYTES = 192 * 1024;
+var MAX_SILENCE_BACKLOG_BYTES = 48 * 1024;
 
 var CLIENT_HEARTBEAT_MS = Number(CFG.CLIENT_HEARTBEAT_MS) || 0;
 
@@ -782,6 +784,108 @@ var Dial50VoiceGate = (function () {
         });
     }
 
+    var NFFT = 512;
+    var WIN = 480;
+    var HOP = 240;
+    var BINS = NFFT / 2 + 1;
+
+    function fft(re, im, inverse) {
+        var n = re.length, i, j, k, len, t;
+        for (i = 1, j = 0; i < n; i++) {
+            var bit = n >> 1;
+            for (; j & bit; bit >>= 1) j ^= bit;
+            j ^= bit;
+            if (i < j) {
+                t = re[i]; re[i] = re[j]; re[j] = t;
+                t = im[i]; im[i] = im[j]; im[j] = t;
+            }
+        }
+        for (len = 2; len <= n; len <<= 1) {
+            var ang = (inverse ? 2 : -2) * Math.PI / len;
+            var wr = Math.cos(ang), wi = Math.sin(ang);
+            for (i = 0; i < n; i += len) {
+                var cr = 1, ci = 0;
+                for (k = 0; k < len / 2; k++) {
+                    var p = i + k, q = p + len / 2;
+                    var xr = re[q] * cr - im[q] * ci, xi = re[q] * ci + im[q] * cr;
+                    re[q] = re[p] - xr; im[q] = im[p] - xi;
+                    re[p] += xr; im[p] += xi;
+                    t = cr * wr - ci * wi;
+                    ci = cr * wi + ci * wr;
+                    cr = t;
+                }
+            }
+        }
+    }
+
+    function Denoiser(floor) {
+        this.floor = floor;
+        this.window = new Float32Array(WIN);
+        for (var i = 0; i < WIN; i++) this.window[i] = Math.sin(Math.PI * (i + 0.5) / WIN);
+        this.re = new Float64Array(NFFT);
+        this.im = new Float64Array(NFFT);
+        this.prevIn = new Float32Array(HOP);
+        this.tail = new Float32Array(HOP);
+        this.noise = new Float32Array(BINS);
+        this.smooth = new Float32Array(BINS);
+        this.clean = new Float32Array(BINS);
+        this.reset();
+    }
+
+    Denoiser.prototype.reset = function () {
+        this.prevIn.fill(0);
+        this.tail.fill(0);
+        this.noise.fill(0);
+        this.smooth.fill(0);
+        this.clean.fill(0);
+        this.frames = 0;
+    };
+
+    Denoiser.prototype.block = function (src, offset, out) {
+        var re = this.re, im = this.im, w = this.window, i, k;
+        re.fill(0);
+        im.fill(0);
+        for (i = 0; i < HOP; i++) {
+            re[i] = this.prevIn[i] * w[i];
+            var x = src[offset + i];
+            re[HOP + i] = x * w[HOP + i];
+            this.prevIn[i] = x;
+        }
+        fft(re, im, false);
+        this.frames++;
+        for (k = 0; k < BINS; k++) {
+            var power = re[k] * re[k] + im[k] * im[k];
+            this.smooth[k] = this.frames === 1 ? power : 0.8 * this.smooth[k] + 0.2 * power;
+            if (this.frames <= 10) this.noise[k] = this.smooth[k];
+            else if (this.smooth[k] < this.noise[k]) this.noise[k] = this.smooth[k];
+            else this.noise[k] *= 1.004;
+            var n = this.noise[k] * 1.6 + 1e-3;
+            var snr = 0.96 * this.clean[k] / n + 0.04 * Math.max(0, power / n - 1);
+            var g = Math.max(this.floor, snr / (1 + snr));
+            this.clean[k] = g * g * power;
+            re[k] *= g;
+            im[k] *= g;
+            if (k > 0 && k < NFFT / 2) {
+                re[NFFT - k] = re[k];
+                im[NFFT - k] = -im[k];
+            }
+        }
+        fft(re, im, true);
+        for (i = 0; i < HOP; i++) {
+            var v = this.tail[i] + re[i] / NFFT * w[i];
+            out[offset + i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+            this.tail[i] = re[HOP + i] / NFFT * w[HOP + i];
+        }
+    };
+
+    Denoiser.prototype.run = function (buffer) {
+        var src = new Int16Array(buffer, 0, buffer.byteLength >> 1);
+        if (src.length % HOP) return buffer;
+        var out = new Int16Array(src.length);
+        for (var o = 0; o < src.length; o += HOP) this.block(src, o, out);
+        return out.buffer;
+    };
+
     function Gate(opts) {
         var o = opts || {};
         this.inRate = num(o.sampleRate, 24000);
@@ -795,22 +899,36 @@ var Dial50VoiceGate = (function () {
             playbackOnThreshold: num(o.playbackOnThreshold, 0.85),
             minSpeechMs: num(o.minSpeechMs, 96),
             playbackMinSpeechMs: num(o.playbackMinSpeechMs, 256),
-            hangoverMs: num(o.hangoverMs, 600),
-            preRollMs: num(o.preRollMs, 320),
+            hangoverMs: num(o.hangoverMs, 850),
+            preRollMs: num(o.preRollMs, 500),
             noiseMarginDb: num(o.noiseMarginDb, 10),
             playbackMarginDb: num(o.playbackMarginDb, 20),
             sustainMarginDb: num(o.sustainMarginDb, 5),
-            absoluteMinDb: num(o.absoluteMinDb, -66),
-            profileRangeDb: num(o.profileRangeDb, 8),
-            playbackProfileRangeDb: num(o.playbackProfileRangeDb, 8),
-            playbackTailMs: num(o.playbackTailMs, 300),
+            absoluteMinDb: num(o.absoluteMinDb, -78),
+            profileRangeDb: num(o.profileRangeDb, 11),
+            playbackProfileRangeDb: num(o.playbackProfileRangeDb, 11),
+            playbackTailMs: num(o.playbackTailMs, 600),
             interruptGraceMs: num(o.interruptGraceMs, 1500),
             failOpenMs: num(o.failOpenMs, 6000),
             makeupTargetDb: num(o.makeupTargetDb, -24),
-            makeupMaxDb: num(o.makeupMaxDb, 18),
+            makeupMaxDb: num(o.makeupMaxDb, 30),
             inlineBudgetMs: num(o.inlineBudgetMs, CHUNK_MS * 0.45),
             sendSilence: o.sendSilenceWhenGated !== false,
-            makeupGain: o.makeupGain !== false
+            makeupGain: o.makeupGain !== false,
+            ambientMarginDb: num(o.ambientMarginDb, 9),
+            strongRangeDb: num(o.strongRangeDb, 6),
+            ambientStrongDb: num(o.ambientStrongDb, 10),
+            strongWaitMs: num(o.strongWaitMs, 2200),
+            maxTurnMs: num(o.maxTurnMs, 18000),
+            forcedPauseMs: num(o.forcedPauseMs, 2000),
+            noisyGapDb: num(o.noisyGapDb, 24),
+            noisyRangeDb: num(o.noisyRangeDb, 8),
+            relaxAfterMs: num(o.relaxAfterMs, 8000),
+            relaxMaxDb: num(o.relaxMaxDb, 6),
+            modelTargetDb: num(o.modelTargetDb, -26),
+            modelMaxGainDb: num(o.modelMaxGainDb, 36),
+            noiseFilter: o.noiseFilter !== false,
+            noiseFilterFloor: num(o.noiseFilterFloor, 0.3)
         };
         this.modelUrls = o.modelUrls || [];
         this.onSpeechStart = null;
@@ -826,6 +944,9 @@ var Dial50VoiceGate = (function () {
         this.slots = [];
         for (var i = 0; i < SLOTS; i++) this.slots.push({ id: -1, rmsDb: -90, levelDb: -90 });
         this.acc = new Float32Array(CHUNK);
+        this.modelChunk = new Float32Array(CHUNK);
+        this.levels = new Float32Array(HEALTH_WINDOW_CHUNKS);
+        this.denoiser = this.cfg.noiseFilter ? new Denoiser(this.cfg.noiseFilterFloor) : null;
         this.preloadPromise = null;
         this.nextId = 0;
         this.buildResampler();
@@ -895,6 +1016,17 @@ var Dial50VoiceGate = (function () {
         this.healthChunks = 0;
         this.healthMax = -120;
         this.micHealth = "unknown";
+        this.levelCount = 0;
+        this.levelPos = 0;
+        this.ambientDb = -90;
+        this.peakDb = -90;
+        this.turnPeakDb = -90;
+        this.turnMs = 0;
+        this.sinceStrongMs = 0;
+        this.relaxedDb = 0;
+        this.anchorDb = -120;
+        this.blockMs = 0;
+        if (this.denoiser) this.denoiser.reset();
         if (this.backend) this.backend.reset();
     };
 
@@ -1031,6 +1163,19 @@ var Dial50VoiceGate = (function () {
         var slot = this.slots[id % SLOTS];
         slot.id = id; slot.rmsDb = rmsDb; slot.levelDb = levelDb;
 
+        this.levels[this.levelPos] = Math.max(-90, rmsDb);
+        this.levelPos = (this.levelPos + 1) % this.levels.length;
+        if (this.levelCount < this.levels.length) this.levelCount++;
+        if (this.levelCount >= 48 && id % 8 === 0) {
+            var sorted = Array.prototype.slice.call(this.levels, 0, this.levelCount).sort(function (x, y) { return x - y; });
+            this.ambientDb = sorted[Math.floor(sorted.length * 0.15)];
+        }
+
+        this.peakDb = Math.max(rmsDb, this.peakDb - 0.1);
+        var boostDb = this.peakDb > -80 ? Math.max(0, Math.min(this.cfg.modelMaxGainDb, this.cfg.modelTargetDb - this.peakDb)) : 0;
+        var boost = Math.pow(10, boostDb / 20);
+        for (i = 0; i < CHUNK; i++) this.modelChunk[i] = Math.max(-1, Math.min(1, chunk[i] * boost));
+
         var be = this.backend;
         if (be && !this.shed && this.inflight >= MAX_INFLIGHT) {
             this.shed = true;
@@ -1043,7 +1188,7 @@ var Dial50VoiceGate = (function () {
         if (be && !this.shed) {
             if (this.needsReset) { be.reset(); this.needsReset = false; }
             this.inflight++;
-            be.post(id, chunk);
+            be.post(id, this.modelChunk);
         } else {
             this.decide(slot, this.fallbackProb(chunk, levelDb));
         }
@@ -1070,11 +1215,14 @@ var Dial50VoiceGate = (function () {
         }
 
         var playback = this.playback;
-        var onThr = playback ? cfg.playbackOnThreshold : cfg.onThreshold;
+        var resuming = playback && this.sinceCloseMs <= 3000;
+        var strict = playback && !resuming;
+        var onThr = strict ? cfg.playbackOnThreshold : cfg.onThreshold;
         var profileValid = this.profileCount >= 8;
-        var margin = playback && !profileValid ? cfg.playbackMarginDb : cfg.noiseMarginDb;
-        var floorDb = Math.max(cfg.absoluteMinDb, this.noiseDb + margin);
-        var range = playback ? cfg.playbackProfileRangeDb : cfg.profileRangeDb;
+        var margin = strict && !profileValid ? cfg.playbackMarginDb : cfg.noiseMarginDb;
+        var floorDb = Math.max(cfg.absoluteMinDb, this.noiseDb + margin, this.ambientDb + cfg.ambientMarginDb);
+        if (profileValid) floorDb = Math.min(floorDb, Math.max(cfg.absoluteMinDb, this.profileDb - 6));
+        var range = strict ? cfg.playbackProfileRangeDb : cfg.profileRangeDb;
         var nearOk = !profileValid || levelDb >= this.profileDb - range;
         var candidate = prob >= onThr && levelDb >= floorDb && nearOk;
 
@@ -1083,41 +1231,65 @@ var Dial50VoiceGate = (function () {
         this.sinceOpenMs += CHUNK_MS;
 
         if (!this.open) {
-            if (candidate) this.run++; else this.run = 0;
-            var need = Math.ceil((playback ? cfg.playbackMinSpeechMs : cfg.minSpeechMs) / CHUNK_MS);
-            if (this.run >= need) {
+            if (candidate) this.run++; else this.run = Math.max(0, this.run - 1);
+            var need = Math.ceil((strict ? cfg.playbackMinSpeechMs : cfg.minSpeechMs) / CHUNK_MS);
+            if (this.blockMs > 0) this.blockMs -= CHUNK_MS;
+            if (candidate && this.run >= need && this.blockMs <= 0) {
                 this.open = true;
                 this.run = 0;
                 this.sinceVoiceMs = 0;
                 this.sinceOpenMs = 0;
+                this.sinceStrongMs = 0;
+                this.turnMs = 0;
+                this.turnPeakDb = levelDb;
                 if (typeof this.onSpeechStart === "function") this.onSpeechStart(rmsDb);
+            } else if (!playback && profileValid && this.sinceCloseMs > cfg.relaxAfterMs && this.relaxedDb < cfg.relaxMaxDb) {
+                var step = CHUNK_MS / 1000;
+                this.profileDb -= step;
+                this.anchorDb -= step;
+                this.relaxedDb += step;
             }
         } else {
-            var sustainFloor = Math.max(cfg.absoluteMinDb - 4, this.noiseDb + cfg.sustainMarginDb);
-            var sustainNear = !profileValid || levelDb >= this.profileDb - cfg.profileRangeDb - 6;
-            if (prob >= cfg.offThreshold && levelDb >= sustainFloor && sustainNear) this.sinceVoiceMs = 0;
+            this.turnMs += CHUNK_MS;
+            this.turnPeakDb = Math.max(levelDb, this.turnPeakDb - 0.05);
+            var reference = profileValid ? this.profileDb : this.turnPeakDb;
+            var sustainFloor = Math.max(cfg.absoluteMinDb - 4, this.noiseDb + cfg.sustainMarginDb, Math.min(this.ambientDb + 4, reference - 8));
+            var noisy = reference - this.ambientDb < cfg.noisyGapDb;
+            var keepRange = noisy ? cfg.noisyRangeDb : cfg.profileRangeDb;
+            var voiced = prob >= cfg.offThreshold && levelDb >= sustainFloor && levelDb >= reference - keepRange;
+            var strongDb = Math.max(reference - cfg.strongRangeDb, Math.min(this.ambientDb + cfg.ambientStrongDb, reference - 2));
+            if (voiced && prob >= 0.5 && levelDb >= strongDb) this.sinceStrongMs = 0;
+            else this.sinceStrongMs += CHUNK_MS;
+            if (voiced) this.sinceVoiceMs = 0;
             else this.sinceVoiceMs += CHUNK_MS;
-            if (this.sinceVoiceMs >= cfg.hangoverMs) {
-                this.open = false;
-                this.sinceCloseMs = 0;
-                this.r0 = -90; this.r1 = -90; this.r2 = -90;
-                if (this.profileCount >= 8) this.profileDb -= 1;
-                if (typeof this.onSpeechEnd === "function") this.onSpeechEnd(rmsDb);
-            }
             if (prob >= 0.8 && levelDb >= floorDb) {
                 if (this.profileCount === 0) {
                     this.profileDb = levelDb;
                     this.profileCount++;
-                } else if (this.profileCount < 8 || levelDb >= this.profileDb - 6) {
-                    this.profileDb += (this.profileCount < 20 ? 0.15 : 0.04) * (levelDb - this.profileDb);
+                } else if (this.profileCount < 8 || levelDb >= this.profileDb - 5) {
+                    var rate = this.profileCount < 20 ? 0.15 : levelDb > this.profileDb ? 0.08 : 0.02;
+                    this.profileDb += rate * (levelDb - this.profileDb);
                     this.profileCount++;
+                    this.relaxedDb = 0;
                 }
+                this.anchorDb = Math.max(this.profileDb, this.anchorDb - 0.002);
+                this.profileDb = Math.max(this.profileDb, this.anchorDb - cfg.relaxMaxDb);
+            }
+            var tooLong = this.turnMs >= cfg.maxTurnMs;
+            if (tooLong) this.blockMs = cfg.forcedPauseMs;
+            if (tooLong || this.sinceVoiceMs >= cfg.hangoverMs || this.sinceStrongMs >= cfg.strongWaitMs) {
+                this.open = false;
+                this.sinceCloseMs = 0;
+                this.r0 = -90; this.r1 = -90; this.r2 = -90;
+                if (typeof this.onSpeechEnd === "function") this.onSpeechEnd(rmsDb);
             }
         }
 
-        if (cfg.makeupGain && this.profileCount >= 8) {
-            var wanted = Math.pow(10, Math.max(0, Math.min(cfg.makeupMaxDb, cfg.makeupTargetDb - this.profileDb)) / 20);
-            this.gain += 0.1 * (wanted - this.gain);
+        if (cfg.makeupGain && (this.open || this.profileCount >= 8)) {
+            var speechDb = this.profileCount >= 8 ? this.profileDb : this.turnPeakDb;
+            var gainDb = Math.min(cfg.makeupMaxDb, cfg.makeupTargetDb - speechDb, -42 - this.ambientDb);
+            var wanted = Math.pow(10, Math.max(0, gainDb) / 20);
+            this.gain += (wanted < this.gain ? 0.3 : 0.15) * (wanted - this.gain);
         }
     };
 
@@ -1127,7 +1299,12 @@ var Dial50VoiceGate = (function () {
         var out = new Int16Array(src.length), g = this.gain;
         for (var i = 0; i < src.length; i++) {
             var v = src[i] * g;
-            out[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+            var m = v < 0 ? -v : v;
+            if (m > 24576) {
+                m = 24576 + 8191 * Math.tanh((m - 24576) / 8191);
+                v = v < 0 ? -m : m;
+            }
+            out[i] = v;
         }
         return out.buffer;
     };
@@ -1154,7 +1331,7 @@ var Dial50VoiceGate = (function () {
         this.resampleInto(pcm);
 
         var seq = this.seq++;
-        this.ringBuf[this.ringPos] = buffer;
+        this.ringBuf[this.ringPos] = this.denoiser ? this.denoiser.run(buffer) : buffer;
         this.ringSeq[this.ringPos] = seq;
         this.ringPos = (this.ringPos + 1) % this.ringSize;
         if (this.ringCount < this.ringSize) this.ringCount++;
@@ -1496,6 +1673,49 @@ function createScriptMicTap(context) {
     return node;
 }
 
+function watchAudioContext(context) {
+    context.onstatechange = function () {
+        if (context !== audioContext || !callSessionActive) return;
+        if (context.state === "suspended" || context.state === "interrupted") {
+            context.resume().catch(function () { });
+        }
+    };
+}
+
+async function loadMicWorklet(context) {
+    var blobUrl = URL.createObjectURL(new Blob([MIC_WORKLET_SOURCE], { type: "application/javascript" }));
+    try {
+        await context.audioWorklet.addModule(blobUrl);
+        return true;
+    } catch (error) {
+        console.warn("AudioWorklet could not start, using the compatibility microphone path:", error && error.message ? error.message : error);
+        return false;
+    } finally {
+        URL.revokeObjectURL(blobUrl);
+    }
+}
+
+var micRecoveryTimer = null;
+
+function watchMicrophoneTracks(stream) {
+    stream.getAudioTracks().forEach(function (track) {
+        track.onended = function () {
+            if (stream !== mediaStream || !callSessionActive) return;
+            clearTimeout(micRecoveryTimer);
+            micRecoveryTimer = setTimeout(function () {
+                if (stream !== mediaStream || !callSessionActive) return;
+                var generation = callSessionGeneration;
+                startMicrophone().then(function () {
+                    if (generation !== callSessionGeneration || !callSessionActive) stopMicrophone();
+                }).catch(function (error) {
+                    console.warn("Microphone could not be restarted:", error && error.message ? error.message : error);
+                    if (generation === callSessionGeneration && callSessionActive) endChat("microphone-required");
+                });
+            }, 600);
+        };
+    });
+}
+
 async function startMicrophone() {
     var hasLiveMicrophone = mediaStream && mediaStream.getAudioTracks().some(function (track) {
         return track.readyState === "live" && track.enabled;
@@ -1505,17 +1725,13 @@ async function startMicrophone() {
         return;
     }
 
+    flushPlayback();
     stopMicrophone();
     audioContext = createAudioContext();
     if (audioContext.state === "suspended") await audioContext.resume();
 
     var ctxRef = audioContext;
-    ctxRef.onstatechange = function () {
-        if (ctxRef !== audioContext || !callSessionActive) return;
-        if (ctxRef.state === "suspended" || ctxRef.state === "interrupted") {
-            ctxRef.resume().catch(function () { });
-        }
-    };
+    watchAudioContext(ctxRef);
 
     speakerGainNode = audioContext.createGain();
     speakerGainNode.gain.value = speakerMuted ? 0 : 1;
@@ -1529,24 +1745,34 @@ async function startMicrophone() {
     }
 
     var useWorklet = !!(audioContext.audioWorklet && typeof AudioWorkletNode !== "undefined");
-    if (useWorklet) {
-        var blobUrl = URL.createObjectURL(new Blob([MIC_WORKLET_SOURCE], { type: "application/javascript" }));
-        try {
-            await audioContext.audioWorklet.addModule(blobUrl);
-        } catch (error) {
-            useWorklet = false;
-            console.warn("AudioWorklet could not start, using the compatibility microphone path:", error && error.message ? error.message : error);
-        } finally {
-            URL.revokeObjectURL(blobUrl);
-        }
-    }
+    if (useWorklet) useWorklet = await loadMicWorklet(audioContext);
 
-    micSource = audioContext.createMediaStreamSource(mediaStream);
+    try {
+        micSource = audioContext.createMediaStreamSource(mediaStream);
+    } catch (error) {
+        console.warn("Microphone rate differs from the audio output, switching to the device rate:", error && error.message ? error.message : error);
+        audioContext.onstatechange = null;
+        audioContext.close().catch(function () { });
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioContext.state === "suspended") await audioContext.resume();
+        ctxRef = audioContext;
+        watchAudioContext(ctxRef);
+        speakerGainNode = audioContext.createGain();
+        speakerGainNode.gain.value = speakerMuted ? 0 : 1;
+        speakerGainNode.connect(audioContext.destination);
+        nextPlayTime = audioContext.currentTime;
+        useWorklet = !!(audioContext.audioWorklet && typeof AudioWorkletNode !== "undefined");
+        if (useWorklet) useWorklet = await loadMicWorklet(audioContext);
+        micSource = audioContext.createMediaStreamSource(mediaStream);
+    }
+    watchMicrophoneTracks(mediaStream);
     if (useWorklet) {
         micNode = new AudioWorkletNode(audioContext, "mic-processor", {
             numberOfInputs: 1,
             numberOfOutputs: 1,
             outputChannelCount: [1],
+            channelCount: 1,
+            channelCountMode: "explicit",
             processorOptions: {
                 inputRate: audioContext.sampleRate,
                 targetRate: SAMPLE_RATE,
@@ -1564,7 +1790,8 @@ async function startMicrophone() {
         var frames = gateMicFrame(e.data);
         if (!frames.length || !ws || ws.readyState !== WebSocket.OPEN) return;
         for (var f = 0; f < frames.length; f++) {
-            if (ws.bufferedAmount >= 1024 * 1024) break;
+            if (ws.bufferedAmount >= MAX_MIC_BACKLOG_BYTES) break;
+            if (frames[f] === voiceGate.silenceFrame && ws.bufferedAmount >= MAX_SILENCE_BACKLOG_BYTES) continue;
             try { ws.send(frames[f]); } catch (err) { }
         }
     };
@@ -1583,6 +1810,7 @@ async function startMicrophone() {
 }
 
 function stopMicrophone() {
+    clearTimeout(micRecoveryTimer);
     if (localVad) localVad.reset();
     if (micSource) { micSource.disconnect(); micSource = null; }
     if (highPassNode) { highPassNode.disconnect(); highPassNode = null; }
@@ -1756,12 +1984,6 @@ async function connectToAvatarBackend() {
 
         callSessionActive = true;
         callHasConnected = false;
-        //try {
-        //    await fetch("/FoodDining/ClearCart?roomNo=" + encodeURIComponent(getWidgetUserId()), { method: "POST" });
-        //} catch (error) {
-        //    console.warn("Could not clear the cart:", error);
-        //}
-
         resetFarewell();
         callSessionGeneration += 1;
         timeLeft = SESSION_SECONDS;

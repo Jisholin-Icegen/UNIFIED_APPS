@@ -17,7 +17,7 @@
             const stack = withStack
                 ? " <- " + String(new Error().stack || "").split("\n").slice(3, 7).map(function (line) { return line.trim(); }).join(" <- ")
                 : "";
-            /*            console.info("[UnifiedAI] " + label + (detail ? " | " + detail : "") + stack);*/
+
         } catch (e) { }
     }
     let incomingFrame = null;
@@ -455,7 +455,7 @@
     }
 
     function neutralText(value) {
-        return normalizeText(value).toLowerCase().replace(/[0-9\u20B9$\u20AC\u00A3.,:%]+/g, " ").replace(/\s+/g, " ").trim();
+        return normalizeText(value).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
     }
 
     function fnv1aHash(value) {
@@ -547,15 +547,9 @@
         return discoveredRoutes()[wanted] || null;
     }
 
-    /* ---------- Dynamic department resolution + intents ---------- */
-
     function deptKey(value) {
         return String(value || "").toLowerCase().replace(/&/g, " ").replace(/\band\b/g, " ").replace(/[^a-z0-9]/g, "");
     }
-
-    // Everything the app knows how to reach right now. Nothing here is page-specific:
-    // static routes + the nav cache saved from Home + live nav buttons + the open frame's items.
-    // Reads the department tabs from the Home page itself, so any page (Tracking included) knows them.
     let navHarvest = null;
     function harvestHomeNav(force) {
         if (navHarvest && !force) return navHarvest;
@@ -583,7 +577,7 @@
                         return true;
                     }));
                 }
-                /*                console.info("[UnifiedAI] departments read from Home:", found.map(function (d) { return d.name; }));*/
+
                 return found.length;
             })
             .catch(function () { return 0; });
@@ -733,8 +727,6 @@
     const intentQueue = [];
     let intentBusy = false;
     let intentSeq = 0;
-
-    // payload: { bed_id, intents: [{ department, category, remarks, submit }] }
     function handleIntents(payload) {
         const list = payload && Array.isArray(payload.intents) ? payload.intents : [];
         list.forEach(function (intent) {
@@ -748,6 +740,16 @@
         if (!intent) { intentBusy = false; return; }
         intentBusy = true;
         const id = intent.request_id || "intent-" + Date.now().toString(36) + "-" + (++intentSeq);
+        const shouldPauseAfter = intent.submit === true || intent.place_order === true
+            || intent.placeOrder === true || !!intent.submit_label || !!intent.submitLabel;
+        const queuedAction = Object.assign({}, intent, {
+            action: "department.intent",
+            request_id: id,
+            department: intent.department || intent.module,
+            category: intent.category || "",
+            remarks: intent.remarks || "",
+            submit: intent.submit === true || intent.place_order === true || intent.placeOrder === true
+        });
         let done = false;
         let timer = null;
         function finish() {
@@ -755,23 +757,28 @@
             done = true;
             clearTimeout(timer);
             window.removeEventListener("unified-ai:action-result", onResult);
-            setTimeout(drainIntents, intent.submit === true ? 1500 : 300);
+            setTimeout(drainIntents, shouldPauseAfter ? 1800 : 500);
         }
         function onResult(event) {
-            if (event.detail && event.detail.request_id === id) finish();
+            if (!event.detail || event.detail.request_id !== id) return;
+            finish();
         }
         window.addEventListener("unified-ai:action-result", onResult);
-        timer = setTimeout(finish, 25000);
-        handleAction(Object.assign({}, intent, {
-            action: "department.intent",
-            request_id: id,
-            department: intent.department || intent.module,
-            category: intent.category || "",
-            remarks: intent.remarks || "",
-            submit: intent.submit === true
-        }));
+        timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            window.removeEventListener("unified-ai:action-result", onResult);
+            intentQueue.length = 0;
+            intentBusy = false;
+            reportResult(queuedAction, false, null, "Intent execution timed out after 90 seconds. Pending intents were stopped to prevent navigation conflicts.");
+        }, 90000);
+        try {
+            handleAction(queuedAction);
+        } catch (error) {
+            reportResult(queuedAction, false, null, error && error.message ? error.message : String(error));
+        }
     }
-
 
     function requestIdFromPopup(popup) {
 
@@ -804,9 +811,6 @@
             return false;
         }
     }
-
-    // When the call was started on a full Tracking page, that page stays underneath the module layer.
-    // Keep it on the newest request so closing the layer never reveals an old one.
     function syncHostTrackingPage(requestId) {
         if (!requestId || !/\/tracking\/?$/i.test(window.location.pathname)) return;
         try {
@@ -845,7 +849,6 @@
             }
 
             const targetUrl = withContext(new URL("/Tracking?RequestID=" + encodeURIComponent(requestId), window.location.origin));
-            /*            console.info("[UnifiedAI] Request #" + requestId + " raised, opening Tracking");*/
 
             if (loadFrameUrl(targetUrl, "tracking", null)) {
                 closeHostPopupSoon(popup, 700);
@@ -861,7 +864,7 @@
             popup.__uaiTrackAt = 0;
             return false;
         }
-        /*        console.info("[UnifiedAI] opening Tracking through the Track Status button");*/
+
         button.click();
         closeHostPopupSoon(popup, 700);
         return true;
@@ -1317,7 +1320,7 @@
                 }
                 return;
             }
-            if (el.children.length === 0 && raw.length <= 100 && !/^(copyright|©|thursday|monday|tuesday|wednesday|friday|saturday|sunday)/i.test(raw)) {
+            if (el.children.length === 0 && raw.length <= 100 && !/^(copyright| |thursday|monday|tuesday|wednesday|friday|saturday|sunday)/i.test(raw)) {
                 const sig = raw.toLowerCase();
                 if (!seenDetails.has(sig) && details.length < 40) {
                     seenDetails.add(sig);
@@ -1375,7 +1378,7 @@
                 screenWakeLock = null;
             }, { once: true });
         } catch (error) {
-            /*            console.info("Screen wake lock is unavailable:", error && error.message ? error.message : error);*/
+
         } finally {
             wakeLockRequestPending = false;
         }
@@ -1389,7 +1392,7 @@
         const lock = screenWakeLock;
         screenWakeLock = null;
         if (lock && !lock.released) lock.release().catch(function (error) {
-            /*            console.info("Could not release screen wake lock:", error && error.message ? error.message : error);*/
+
         });
     }
 
@@ -1434,9 +1437,6 @@
     }
 
     const LAYOUT_PROPS = ["position", "top", "right", "bottom", "left", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "borderRadius"];
-
-    // The spare frame is created while the layer is hidden, so its copied size can be wrong.
-    // Copy the layout again from the frame that is really on screen.
     function copyFrameLayout(from, to) {
         fillLayer(to);
         return true;
@@ -1491,8 +1491,6 @@
             return false;
         }
     }
-
-    // Safety net: the module layer must never sit on screen empty or stuck loading.
     function guardFrameHealth() {
         if (pendingFrameSrc) {
             if (!pendingSince) pendingSince = Date.now();
@@ -1637,13 +1635,11 @@
         try {
             if (frameLayer.classList.contains("is-open") && frame.contentDocument) documents.push(frame.contentDocument);
         } catch (error) {
-            /*            console.info("Module frame is not accessible:", error && error.message ? error.message : error);*/
+
         }
         documents.forEach(function (doc) {
             const view = doc.defaultView;
             if (!view) return;
-            // While the call locks the screen every element has pointer-events:none,
-            // so that style can no longer be used to tell a hidden popup from a visible one.
             const locked = doc.documentElement.classList.contains(LOCK_HTML_CLASS);
             const candidates = [];
             const byId = doc.getElementById("requestSuccessScreen");
@@ -1688,7 +1684,6 @@
                 popup.__uaiClosedAt = 0;
                 successPopupSeen.delete(popup);
             }
-            // A popup we just closed must never restart the Tracking redirect.
             if (popup.__uaiClosedAt && Date.now() - popup.__uaiClosedAt < 5000) return;
 
             const seenAt = successPopupSeen.get(popup);
@@ -2033,11 +2028,27 @@
                 const value = String(action.value == null ? "" : action.value).slice(0, 2000);
                 target.scrollIntoView({ behavior: "smooth", block: "center" });
                 target.focus({ preventScroll: true });
-                if (target.isContentEditable) target.textContent = value;
-                else target.value = value;
+                if (target.isContentEditable) {
+                    target.textContent = value;
+                } else {
+                    const prototype = target instanceof HTMLTextAreaElement
+                        ? HTMLTextAreaElement.prototype
+                        : target instanceof HTMLInputElement ? HTMLInputElement.prototype : null;
+                    const descriptor = prototype && Object.getOwnPropertyDescriptor(prototype, "value");
+                    if (descriptor && typeof descriptor.set === "function") descriptor.set.call(target, value);
+                    else target.value = value;
+                }
                 target.dispatchEvent(new Event("input", { bubbles: true }));
                 target.dispatchEvent(new Event("change", { bubbles: true }));
-                reportResult(action, true, { filled: action.label || target.getAttribute("aria-label") || target.name || target.id });
+                target.dispatchEvent(new Event("blur", { bubbles: true }));
+                const actual = target.isContentEditable ? target.textContent || "" : String(target.value == null ? "" : target.value);
+                const isTelephone = String(target.type || "").toLowerCase() === "tel";
+                const accepted = actual === value || isTelephone && actual.replace(/\D/g, "") === value.replace(/\D/g, "");
+                if (!accepted) {
+                    reportResult(action, false, { field: action.label || target.name || target.id, actual_length: actual.length }, "The field did not retain the requested value.");
+                    return;
+                }
+                reportResult(action, true, { filled: action.label || target.getAttribute("aria-label") || target.name || target.id, verified: true });
             });
         }
     }
