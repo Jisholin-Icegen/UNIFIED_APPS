@@ -157,7 +157,16 @@ public class DataAccess
         }
         return dt;
     }
-    public static DataTable GetKitchenOrderReport(string planDate, string dietType, string servingType)
+    public static DataTable GetKitchenOrderReport(
+        string planDate,
+        string dietType,
+        string servingType,
+        string cutoffTime,
+        string menuChoices,
+        string menuAddOns,
+        string hideDietBreakdown,
+        string kitchenId,
+        string excludeDischarged)
     {
         DataTable dt = new DataTable();
         SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
@@ -165,9 +174,15 @@ public class DataAccess
         {
             SqlCommand cmd = new SqlCommand("SP_GET_KITCHEN_ORDER_REPORT", Con);
             cmd.CommandType = CommandType.StoredProcedure;
-            cmd.Parameters.AddWithValue("@PLANDATE", planDate);
-            cmd.Parameters.AddWithValue("@DIETTYPE", dietType);
-            cmd.Parameters.AddWithValue("@SERVINGTYPE", servingType);
+            cmd.Parameters.AddWithValue("@PLANDATE", string.IsNullOrWhiteSpace(planDate) ? (object)DBNull.Value : planDate);
+            cmd.Parameters.AddWithValue("@DIETTYPE", string.IsNullOrWhiteSpace(dietType) ? (object)DBNull.Value : dietType);
+            cmd.Parameters.AddWithValue("@SERVINGTYPE", string.IsNullOrWhiteSpace(servingType) ? (object)DBNull.Value : servingType);
+            cmd.Parameters.AddWithValue("@CUTOFFTIME", string.IsNullOrWhiteSpace(cutoffTime) ? (object)DBNull.Value : cutoffTime);
+            cmd.Parameters.AddWithValue("@MENUCHOICES", string.IsNullOrWhiteSpace(menuChoices) ? "GROUP" : menuChoices);
+            cmd.Parameters.AddWithValue("@MENUADDONS", string.IsNullOrWhiteSpace(menuAddOns) ? "SEPARATE" : menuAddOns);
+            cmd.Parameters.AddWithValue("@HIDEDIETBREAKDOWN", string.IsNullOrWhiteSpace(hideDietBreakdown) ? "NO" : hideDietBreakdown);
+            cmd.Parameters.AddWithValue("@KITCHENID", string.IsNullOrWhiteSpace(kitchenId) ? (object)DBNull.Value : kitchenId);
+            cmd.Parameters.AddWithValue("@EXCLUDEDISCHARGED", string.IsNullOrWhiteSpace(excludeDischarged) ? "0" : excludeDischarged);
             SqlDataAdapter da = new SqlDataAdapter(cmd);
             da.Fill(dt);
         }
@@ -303,6 +318,258 @@ public class DataAccess
                 InsertError(ex.Message, "SP_TRAYVERIFICATION_GETTRAYVERIFICATIONLIST");
                 dt = new DataTable();
             }
+        }
+        return dt;
+    }
+
+    public static DataTable VerifyTrayQuality(string orderId, string isVerified, string updatedBy)
+    {
+        DataTable dt = new DataTable();
+        using (SqlConnection Con = new SqlConnection(Tenant.ConnectionString))
+        {
+            try
+            {
+                SqlCommand cmd = new SqlCommand("SP_TRAYVERIFICATION", Con);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@Process", "VERIFYTRAYQUALITY");
+                cmd.Parameters.AddWithValue("@OrderId", orderId);
+                cmd.Parameters.AddWithValue("@IsVerified", isVerified);
+                cmd.Parameters.AddWithValue("@UpdatedBy", updatedBy);
+                SqlDataAdapter da = new SqlDataAdapter(cmd);
+                da.Fill(dt);
+            }
+            catch (Exception ex)
+            {
+                InsertError(ex.Message, "SP_TRAYVERIFICATION_VERIFY_VERIFYTRAYQUALITY");
+                dt = new DataTable();
+            }
+        }
+        return dt;
+    }
+
+    public static DataTable ApproveTrayForDelivery(string orderId, string updatedBy)
+    {
+        DataTable dt = new DataTable();
+        using (SqlConnection Con = new SqlConnection(Tenant.ConnectionString))
+        {
+            try
+            {
+                SqlCommand cmd = new SqlCommand("SP_TRAYVERIFICATION", Con);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@Process", "APPROVETRAYFORDELIVERY");
+                cmd.Parameters.AddWithValue("@OrderId", orderId);
+                cmd.Parameters.AddWithValue("@UpdatedBy", updatedBy);
+                SqlDataAdapter da = new SqlDataAdapter(cmd);
+                da.Fill(dt);
+            }
+            catch (Exception ex)
+            {
+                InsertError(ex.Message, "SP_TRAYVERIFICATION_APPROVETRAYFORDELIVERY");
+                dt = new DataTable();
+            }
+        }
+        return dt;
+    }
+
+    public static DataTable GetWardMaster(string id = "", string isActive = "1")
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_WARDMASTER", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Process", "GET");
+
+            int parsedId = 0;
+            if (!string.IsNullOrWhiteSpace(id) && int.TryParse(id, out parsedId))
+                cmd.Parameters.AddWithValue("@Id", parsedId);
+            else
+                cmd.Parameters.AddWithValue("@Id", DBNull.Value);
+
+            int parsedActive = 1;
+            if (!string.IsNullOrWhiteSpace(isActive) && int.TryParse(isActive, out parsedActive))
+                cmd.Parameters.AddWithValue("@IsActive", parsedActive);
+            else
+                cmd.Parameters.AddWithValue("@IsActive", 1);
+
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_WARDMASTER_GET");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+        return dt;
+    }
+
+    public static DataTable InsertWardMaster(string wardName, string wardType, string wardCode, string floorIds, string locationIds, string isActive)
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_WARDMASTER", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Process", "INSERT");
+            cmd.Parameters.AddWithValue("@WardName", string.IsNullOrWhiteSpace(wardName) ? (object)DBNull.Value : wardName.Trim());
+            cmd.Parameters.AddWithValue("@WardType", string.IsNullOrWhiteSpace(wardType) ? (object)DBNull.Value : wardType.Trim());
+            cmd.Parameters.AddWithValue("@WardCode", string.IsNullOrWhiteSpace(wardCode) ? (object)DBNull.Value : wardCode.Trim());
+            cmd.Parameters.AddWithValue("@FloorIds", string.IsNullOrWhiteSpace(floorIds) ? (object)DBNull.Value : floorIds.Trim());
+            cmd.Parameters.AddWithValue("@LocationIds", string.IsNullOrWhiteSpace(locationIds) ? (object)DBNull.Value : locationIds.Trim());
+
+            int parsedActive = 1;
+            cmd.Parameters.AddWithValue("@IsActive", int.TryParse(isActive, out parsedActive) ? parsedActive : 1);
+
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_WARDMASTER_INSERT");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+        return dt;
+    }
+
+    public static DataTable UpdateWardMaster(string id, string wardName, string wardType, string wardCode, string floorIds, string locationIds, string isActive)
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_WARDMASTER", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Process", "UPDATE");
+
+            int parsedId = 0;
+            cmd.Parameters.AddWithValue("@Id", int.TryParse(id, out parsedId) ? (object)parsedId : DBNull.Value);
+            cmd.Parameters.AddWithValue("@WardName", string.IsNullOrWhiteSpace(wardName) ? (object)DBNull.Value : wardName.Trim());
+            cmd.Parameters.AddWithValue("@WardType", string.IsNullOrWhiteSpace(wardType) ? (object)DBNull.Value : wardType.Trim());
+            cmd.Parameters.AddWithValue("@WardCode", string.IsNullOrWhiteSpace(wardCode) ? (object)DBNull.Value : wardCode.Trim());
+            cmd.Parameters.AddWithValue("@FloorIds", string.IsNullOrWhiteSpace(floorIds) ? (object)DBNull.Value : floorIds.Trim());
+            cmd.Parameters.AddWithValue("@LocationIds", string.IsNullOrWhiteSpace(locationIds) ? (object)DBNull.Value : locationIds.Trim());
+
+            int parsedActive = 1;
+            cmd.Parameters.AddWithValue("@IsActive", int.TryParse(isActive, out parsedActive) ? parsedActive : 1);
+
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_WARDMASTER_UPDATE");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+        return dt;
+    }
+
+    public static DataTable DeleteWardMaster(string id)
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_WARDMASTER", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Process", "DELETE");
+
+            int parsedId = 0;
+            cmd.Parameters.AddWithValue("@Id", int.TryParse(id, out parsedId) ? (object)parsedId : DBNull.Value);
+            cmd.Parameters.AddWithValue("@IsActive", 2);
+
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_WARDMASTER_DELETE");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+        return dt;
+    }
+
+    public static DataTable GetFloorsForWard()
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_WARDMASTER", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Process", "GETFLOORS");
+
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_WARDMASTER_GETFLOORS");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
+        }
+        return dt;
+    }
+
+    public static DataTable GetLocationsForWard()
+    {
+        DataTable dt = new DataTable();
+        SqlConnection Con = new SqlConnection(Tenant.ConnectionString);
+        try
+        {
+            SqlCommand cmd = new SqlCommand("SP_WARDMASTER", Con);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Process", "GETLOCATIONS");
+
+            SqlDataAdapter da = new SqlDataAdapter(cmd);
+            if (Con.State == ConnectionState.Closed)
+                Con.Open();
+            da.Fill(dt);
+        }
+        catch (Exception ex)
+        {
+            InsertError(ex.Message, "SP_WARDMASTER_GETLOCATIONS");
+            dt = new DataTable();
+        }
+        finally
+        {
+            if (Con.State == ConnectionState.Open)
+                Con.Close();
         }
         return dt;
     }

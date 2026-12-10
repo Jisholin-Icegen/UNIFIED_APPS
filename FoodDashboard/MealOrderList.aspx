@@ -92,44 +92,82 @@
                                 </div>
                                 <div class="left-panel-menu">
                                     <ul>
-                                        <li><a href="../Index/Index.aspx"><span><img src="../images/home.png" alt="Home"></span> Home</a></li>
-                                        <li><a href="#" onclick="redirectFloorwiseTrac()"><span><img src="../images/world-map.png" alt="Map"></span> Map</a></li>
-                                        <li><a href="../Track/TrackNew.aspx"><span><img src="../images/doc.png" alt="Track"></span> Track</a></li>
-                                        <li><a href="../Reports/Report.aspx"><span><img src="../images/clipboard.png" alt="Reports"></span> Reports</a></li>
-                                        <li><a href="../Planner/Planner.aspx"><span><img src="../images/spiral-calendar.png" alt="Planner"></span> Planner</a></li>
-                                        <li><a href="../Master/Porter.aspx"><span><img src="../images/porter-master.png" alt="Operative Master"></span> Operative Master</a></li>
-                                        <li><a href="../Master/Category.aspx"><span><img src="../images/category-master.png" alt="Task Types"></span> Task Types</a></li>
-                                        <li><a href="../Master/Locations.aspx"><span><img src="../images/location.png" alt="Location Master"></span> Location Master</a></li>
-                                        <li><a onclick="javascript:Bulk();" href="#"><span><img src="../images/upload-task.png" alt="Upload Tasks"></span> Upload Tasks</a></li>
-                                        <li><a href="../Master/Group.aspx"><span><img src="../images/group-master.png" alt="Group Master"></span> Group Master</a></li>
-                                        <li><a href="../Master/Remarks.aspx"><span><img src="../images/memo.png" alt="Remarks Master"></span> Remarks Master</a></li>
-                                        <li><a href="../Master/Equipment.aspx"><span><img src="../images/Equipment.png" alt="Equipment Master"></span> Equipment Master</a></li>
-                                        <li><a href="../Master/Department.aspx"><span><img src="../images/location.png" alt="Department Master"></span> Department Master</a></li>
-                                        <li><a href="../Master/Users.aspx"><span><img src="../images/porter-master.png" alt="User Master"></span> User Master</a></li>
-                                        <li><a href="../Master/Roles.aspx"><span><img src="../images/UserRole.png" alt="Role Master"></span> Role Master</a></li>
-                                        <li><a href="../Master/PerformLogs.aspx"><span><img src="../images/priority.png" alt="Perform Logs"></span> Perform Logs</a></li>
-                                        <li><a href="../RequestFood/FoodRequest.aspx"><span><img src="../images/UserRole.png" alt="Food Request"></span> Food Request</a></li>
-                                        <li><a href="../Master/Break.aspx"><span><img src="../images/Break.png" alt="Breaks"></span> Breaks</a></li>
-                                        <li><a href="../FoodDashboard/DietTypeManagement.aspx"><span><img src="../images/DIETS.png" alt="Diet Types"></span> Diet Types</a></li>
-                                        <li><a href="../FoodDashboard/MenuMaster.aspx"><span><img src="../images/MENUS.png" alt="Menu Master"></span> Menu Master</a></li>
-                                        <li><a href="../FoodDashboard/PatientDietAssignment.aspx"><span><img src="../images/PATIENTS.png" alt="Patient"></span> Patient</a></li>
-                                        <li><a href="../FoodDashboard/Kitchen.aspx"><span><img src="../images/KITCHENS.png" alt="Kitchen"></span> Kitchen</a></li>
-                                        <li><a href="../FoodDashboard/Orders.aspx"><span><img src="../images/Orders.png" alt="Orders"></span> Orders</a></li>
-                                        <li><a href="../FoodDashboard/PreOrderSheets.aspx"><span><img src="../images/PreOrderSheets.png" alt="Pre-Order Sheets"></span> Pre-Order Sheets</a></li>
-                                        <li><a href="../FoodDashboard/MenuDocket.aspx"><span><img src="../images/MenuDocket.png" alt="Menu Docket"></span> Menu Docket</a></li>
-                                        <li><a href="../FoodDashboard/Deliveries.aspx"><span><img src="../images/Deliveries.png" alt="Deliveries"></span> Deliveries</a></li>
-                                        <li><a href="../FoodDashboard/Dashboard.aspx"><span><img src="../images/Dashboard.png" alt="Dashboard"></span> Dashboard</a></li>
-                                        <li><a href="../FoodDashboard/UserManagement.aspx"><span><img src="../images/UserManagement.png" alt="UserManagement"></span> User Management</a></li>
-                                        <li><a href="../FoodDashboard/PatientSatisfaction.aspx"><span><img src="../images/PatientSatisfaction.png" alt="PatientSatisfaction"></span> Patient Satisfaction</a></li>
-                                        <li><a href="../FoodDashboard/KitchenOrderReport.aspx"><span><img src="../images/KitchenOrderReport.png" alt="OrderReport"></span> Order Report</a></li>
-                                        <li><a href="../FoodDashboard/MyStation.aspx"><span><img src="../images/MyStation.png" alt="MyStation"></span> My Station</a></li>
-                                        <li><a href="../FoodDashboard/DeliveryMaster.aspx"><span><img src="../images/DeliveryTrack.png" alt="Delivery Master"></span> Delivery Master</a></li>
-                                        <li><a href="../FoodDashboard/Assembler.aspx"><span><img src="../images/Assembler.png" alt="Assembler"></span> Assembler</a></li>
-                                        <li><a href="../FoodDashboard/DischargeFeedback.aspx"><span><img src="../images/DischargeFeedback.png" alt="Discharge Feedback"></span> Discharge Feedback</a></li>
-                                        <li><a href="../FoodDashboard/ServingMaster.aspx"><span><img src="../images/ServingMaster.png" alt="Serving Master"></span> Serving Master</a></li>
-                                        <li><a href="../FoodDashboard/AuditLog.aspx"><span><img src="../images/AuditLog.png" alt="AuditLog"></span> Audit Log</a></li>
-                                        <li class="current-menu-item"><a href="../FoodDashboard/LiveOrders.aspx"><span><img src="../images/Orders.png" alt="Live Orders"></span> Live Orders</a></li>
-                                        <li><a href="../FoodDashboard/Quality.aspx"><span><img src="../images/Quality.png" alt="Quality"></span> Quality</a></li>
+                                        <li><a href="../Index/Index.aspx"><span>
+                                            <img src="../images/home.png" alt="Home"></span> Home</a></li>
+                                        <li><a href="#" onclick="redirectFloorwiseTrac()"><span>
+                                            <img src="../images/world-map.png" alt="Map"></span> Map</a></li>
+                                        <li><a href="../Track/TrackNew.aspx"><span>
+                                            <img src="../images/doc.png" alt="Track"></span> Track</a></li>
+                                        <li><a href="../Reports/Report.aspx"><span>
+                                            <img src="../images/clipboard.png" alt="Reports"></span> Reports</a></li>
+                                        <li><a href="../Planner/Planner.aspx"><span>
+                                            <img src="../images/spiral-calendar.png" alt="Planner"></span> Planner</a></li>
+                                        <li><a href="../Master/Porter.aspx"><span>
+                                            <img src="../images/porter-master.png" alt="Operative Master"></span> Operative Master</a></li>
+                                        <li><a href="../Master/Category.aspx"><span>
+                                            <img src="../images/category-master.png" alt="Task Types"></span> Task Types</a></li>
+                                        <li><a href="../Master/Locations.aspx"><span>
+                                            <img src="../images/location.png" alt="Location Master"></span> Location Master</a></li>
+                                        <li><a onclick="javascript:Bulk();" href="#"><span>
+                                            <img src="../images/upload-task.png" alt="Upload Tasks"></span> Upload Tasks</a></li>
+                                        <li><a href="../Master/Group.aspx"><span>
+                                            <img src="../images/group-master.png" alt="Group Master"></span> Group Master</a></li>
+                                        <li><a href="../Master/Remarks.aspx"><span>
+                                            <img src="../images/memo.png" alt="Remarks Master"></span> Remarks Master</a></li>
+                                        <li><a href="../Master/Equipment.aspx"><span>
+                                            <img src="../images/Equipment.png" alt="Equipment Master"></span> Equipment Master</a></li>
+                                        <li><a href="../Master/Department.aspx"><span>
+                                            <img src="../images/location.png" alt="Department Master"></span> Department Master</a></li>
+                                        <li><a href="../Master/Users.aspx"><span>
+                                            <img src="../images/porter-master.png" alt="User Master"></span> User Master</a></li>
+                                        <li><a href="../Master/Roles.aspx"><span>
+                                            <img src="../images/UserRole.png" alt="Role Master"></span> Role Master</a></li>
+                                        <li><a href="../Master/PerformLogs.aspx"><span>
+                                            <img src="../images/priority.png" alt="Perform Logs"></span> Perform Logs</a></li>
+                                        <li><a href="../RequestFood/FoodRequest.aspx"><span>
+                                            <img src="../images/UserRole.png" alt="Food Request"></span> Food Request</a></li>
+                                        <li><a href="../Master/Break.aspx"><span>
+                                            <img src="../images/Break.png" alt="Breaks"></span> Breaks</a></li>
+                                        <li><a href="../FoodDashboard/DietTypeManagement.aspx"><span>
+                                            <img src="../images/DIETS.png" alt="Diet Types"></span> Diet Types</a></li>
+                                        <li><a href="../FoodDashboard/MenuMaster.aspx"><span>
+                                            <img src="../images/MENUS.png" alt="Menu Master"></span> Menu Master</a></li>
+                                        <li><a href="../FoodDashboard/PatientDietAssignment.aspx"><span>
+                                            <img src="../images/PATIENTS.png" alt="Patient"></span> Patient</a></li>
+                                        <li><a href="../FoodDashboard/Kitchen.aspx"><span>
+                                            <img src="../images/KITCHENS.png" alt="Kitchen"></span> Kitchen</a></li>
+                                        <li><a href="../FoodDashboard/Orders.aspx"><span>
+                                            <img src="../images/Orders.png" alt="Orders"></span> Orders</a></li>
+                                        <li><a href="../FoodDashboard/PreOrderSheets.aspx"><span>
+                                            <img src="../images/PreOrderSheets.png" alt="Pre-Order Sheets"></span> Pre-Order Sheets</a></li>
+                                        <li><a href="../FoodDashboard/MenuDocket.aspx"><span>
+                                            <img src="../images/MenuDocket.png" alt="Menu Docket"></span> Menu Docket</a></li>
+                                        <li><a href="../FoodDashboard/Deliveries.aspx"><span>
+                                            <img src="../images/Deliveries.png" alt="Deliveries"></span> Deliveries</a></li>
+                                        <li><a href="../FoodDashboard/Dashboard.aspx"><span>
+                                            <img src="../images/Dashboard.png" alt="Dashboard"></span> Dashboard</a></li>
+                                        <li><a href="../FoodDashboard/UserManagement.aspx"><span>
+                                            <img src="../images/UserManagement.png" alt="UserManagement"></span> User Management</a></li>
+                                        <li><a href="../FoodDashboard/PatientSatisfaction.aspx"><span>
+                                            <img src="../images/PatientSatisfaction.png" alt="PatientSatisfaction"></span> Patient Satisfaction</a></li>
+                                        <li><a href="../FoodDashboard/KitchenOrderReport.aspx"><span>
+                                            <img src="../images/KitchenOrderReport.png" alt="OrderReport"></span> Order Report</a></li>
+                                        <li><a href="../FoodDashboard/MyStation.aspx"><span>
+                                            <img src="../images/MyStation.png" alt="MyStation"></span> My Station</a></li>
+                                        <li><a href="../FoodDashboard/DeliveryMaster.aspx"><span>
+                                            <img src="../images/DeliveryTrack.png" alt="Delivery Master"></span> Delivery Master</a></li>
+                                        <li><a href="../FoodDashboard/Assembler.aspx"><span>
+                                            <img src="../images/Assembler.png" alt="Assembler"></span> Assembler</a></li>
+                                        <li><a href="../FoodDashboard/DischargeFeedback.aspx"><span>
+                                            <img src="../images/DischargeFeedback.png" alt="Discharge Feedback"></span> Discharge Feedback</a></li>
+                                        <li><a href="../FoodDashboard/ServingMaster.aspx"><span>
+                                            <img src="../images/ServingMaster.png" alt="Serving Master"></span> Serving Master</a></li>
+                                        <li><a href="../FoodDashboard/AuditLog.aspx"><span>
+                                            <img src="../images/AuditLog.png" alt="AuditLog"></span> Audit Log</a></li>
+                                        <li class="current-menu-item"><a href="../FoodDashboard/LiveOrders.aspx"><span>
+                                            <img src="../images/Orders.png" alt="Live Orders"></span> Live Orders</a></li>
+                                        <li><a href="../FoodDashboard/Quality.aspx"><span>
+                                            <img src="../images/Quality.png" alt="Quality"></span> Quality</a></li>
                                     </ul>
                                 </div>
                             </div>
@@ -183,7 +221,7 @@
                                     </div>
                                 </div>
                                 <a href="../login.aspx" title="Logout" class="top-logout">
-                                    <i class="fas fa-sign-out-alt"></i> Logout
+                                    <i class="fas fa-sign-out-alt"></i>Logout
                                 </a>
                             </div>
                         </div>
@@ -198,7 +236,11 @@
                                 </div>
 
                                 <div class="meal-list-controls">
-                                    <input type="search" id="txtPatientSearch" class="meal-search-input" placeholder="Search room, patient, MRN..." autocomplete="off" />
+                                    <input type="search" id="txtPatientSearch" name="mealPatientSearch"
+                                        class="meal-search-input"
+                                        placeholder="Search room, patient, MRN..."
+                                        autocomplete="off" value="" readonly
+                                        onfocus="this.removeAttribute('readonly');" />
                                     <label for="txtMealOrderDate" class="meal-control-label">Date</label>
                                     <input type="date" id="txtMealOrderDate" class="meal-date-input" />
                                     <label for="ddlWardSelect" class="meal-control-label">Ward</label>
@@ -206,7 +248,7 @@
                                         <option value="">All Wards</option>
                                     </select>
                                     <button type="button" class="btn-meal-refresh" id="btnRefresh">
-                                        <i class="fas fa-sync-alt"></i> Refresh
+                                        <i class="fas fa-sync-alt"></i>Refresh
                                     </button>
                                 </div>
                             </div>

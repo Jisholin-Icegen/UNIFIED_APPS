@@ -164,6 +164,27 @@ var EXCEL_COLUMN_MAP = {
     'ISACTIVE': 'isActive'
 };
 
+function normalizeDateForImport(val) {
+    if (!val) return '';
+    var str = String(val).trim();
+    if (!str) return '';
+
+    var dmy = str.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+    if (dmy) {
+        var day = String(dmy[1]).padStart(2, '0');
+        var month = String(dmy[2]).padStart(2, '0');
+        var year = dmy[3];
+        return year + '-' + month + '-' + day;
+    }
+
+    var parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+        return getLocalDateString(parsed);
+    }
+
+    return str;
+}
+
 function handleExcelImport(evt) {
     var file = evt.target.files && evt.target.files[0];
     if (!file) return;
@@ -247,7 +268,29 @@ function handleExcelImport(evt) {
                 }
             }
 
-            importPatientRowsSequentially(valid, btn);
+            var countryMap = {};
+            $.ajax({
+                url: hurl + "Service/Service.aspx?Process=" + encodeURIComponent(Encrypt("GETCOUNTRIES")),
+                type: "GET",
+                dataType: "json",
+                timeout: 15000,
+                success: function (res) {
+                    var list = Array.isArray(res)
+                        ? res
+                        : (res && res.Tables && res.Tables[0] && res.Tables[0].Rows ? res.Tables[0].Rows : []);
+                    (list || []).forEach(function (c) {
+                        var cName = c.CountryName || c.COUNTRYNAME || c.NAME || '';
+                        var cId = c.ID || c.Id || c.id || '';
+                        if (cName && cId !== '') {
+                            countryMap[String(cName).trim().toLowerCase()] = String(cId).trim();
+                        }
+                    });
+                    importPatientRowsSequentially(valid, btn, countryMap);
+                },
+                error: function () {
+                    importPatientRowsSequentially(valid, btn, countryMap);
+                }
+            });
         } catch (err) {
             alert('Failed to read the Excel file: ' + err.message);
             restoreImportButton(btn);
@@ -266,7 +309,8 @@ function restoreImportButton(btn) {
     if (btn.dataset.oldText) btn.innerHTML = btn.dataset.oldText;
 }
 
-function importPatientRowsSequentially(rows, btn) {
+function importPatientRowsSequentially(rows, btn, countryMap) {
+    countryMap = countryMap || {};
     var total = rows.length;
     var okCount = 0, failCount = 0, failedLines = [];
     var i = 0;
@@ -298,14 +342,26 @@ function importPatientRowsSequentially(rows, btn) {
             allergiesCsv = row.allergies.split(/[;,|]/).map(function (s) { return s.trim(); }).filter(Boolean).join(',');
         }
 
-        if (!row.age && row.dob) {
-            var d = new Date(row.dob);
+        var normalizedDob = normalizeDateForImport(row.dob);
+
+        if (!row.age && normalizedDob) {
+            var d = new Date(normalizedDob + 'T00:00:00');
             if (!isNaN(d.getTime())) {
                 var now = new Date();
                 var calcAge = now.getFullYear() - d.getFullYear();
                 var m = now.getMonth() - d.getMonth();
                 if (m < 0 || (m === 0 && now.getDate() < d.getDate())) calcAge--;
                 if (calcAge >= 0) row.age = String(calcAge);
+            }
+        }
+
+        var rawCountry = (row.country || '').trim();
+        var resolvedCountryId = '';
+        if (rawCountry) {
+            if (!isNaN(Number(rawCountry))) {
+                resolvedCountryId = rawCountry;
+            } else {
+                resolvedCountryId = countryMap[rawCountry.toLowerCase()] || '';
             }
         }
 
@@ -318,8 +374,8 @@ function importPatientRowsSequentially(rows, btn) {
             "&PATIENTNAME=" + encodeURIComponent(Encrypt(row.patientName)) +
             "&MRN=" + encodeURIComponent(Encrypt(row.mrn || '')) +
             "&PASSPORTNO=" + encodeURIComponent(Encrypt(row.passportNo || '')) +
-            "&DOB=" + encodeURIComponent(Encrypt(row.dob || '')) +
-            "&COUNTRYID=" + encodeURIComponent(Encrypt(row.country || '')) +
+            "&DOB=" + encodeURIComponent(Encrypt(normalizedDob)) +
+            "&COUNTRYID=" + encodeURIComponent(Encrypt(resolvedCountryId)) +
             "&ROOM=" + encodeURIComponent(Encrypt(row.room)) +
             "&BED=" + encodeURIComponent(Encrypt(row.bed || '')) +
             "&WARD=" + encodeURIComponent(Encrypt(row.ward)) +

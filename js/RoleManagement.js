@@ -20,7 +20,7 @@ var permissionList = [
     { id: '10', key: 'REMARKS', label: 'Remarks Master' },
     { id: '11', key: 'USERS', label: 'User Master' },
     { id: '12', key: 'ROLES', label: 'Role Master' },
-    { id: '13', key: 'P3RFORMLOGS', label: 'P3rform Logs' },
+    { id: '13', key: 'P3RFORMLOGS', label: 'P3rform Logs / Food Request' },
     { id: '14', key: 'BREAKS', label: 'Breaks' },
     { id: '15', key: 'STARTCOMPLETE', label: 'StartComplete' },
     { id: '16', key: 'CANCELTASK', label: 'CancelTask' },
@@ -36,22 +36,27 @@ var permissionList = [
     { id: '26', key: 'DELIVERIES', label: 'Deliveries' },
     { id: '27', key: 'DASHBOARD', label: 'Dashboard' },
     { id: '28', key: 'USERMANAGEMENT', label: 'User Management' },
-    { id: '29', key: 'PATIENTSATISFACTION', label: 'Patient Satisfaction' },
+    { id: '29', key: 'PATIENTSATISFACTION', label: 'Satisfaction' },
     { id: '30', key: 'KITCHENORDERREPORT', label: 'OrderReport' },
     { id: '31', key: 'MYSTATION', label: 'MyStation' },
     { id: '32', key: 'DELIVERYMASTER', label: 'Delivery Master' },
     { id: '33', key: 'ASSEMBLER', label: 'Assembler' },
-    { id: '34', key: 'DISCHARGEFEEDBACK', label: 'Discharge Feedback' },
+    { id: '34', key: 'DISCHARGEFEEDBACK', label: 'Feedback' },
     { id: '35', key: 'SERVINGMASTER', label: 'Serving Master' },
     { id: '36', key: 'AUDITLOG', label: 'Audit Log' },
     { id: '37', key: 'QUALITY', label: 'Quality' },
-    { id: '38', key: 'DIETITIANPREORDER', label: 'Dietitian Pre Order' }
+    { id: '38', key: 'DIETITIANPREORDER', label: 'Dietitian Pre Order' },
+    { id: '39', key: 'DIETREPORT', label: 'Diet Report' },
+    { id: '40', key: 'LIVEORDERS', label: 'Live Orders' },
+    { id: '41', key: 'ALLERGYMASTER', label: 'Allergy Master' },
+    { id: '42', key: 'TRAYVERIFICATION', label: 'Tray Verification' },
+    { id: '43', key: 'MEALORDERLIST', label: 'Meal Order List' }
 ];
 
 var permissionGroups = {
     'Core': ['1', '2', '3', '4'],
-    'Masters': ['5', '6', '7', '17', '18', '9', '10', '11', '12', '32', '35', '36'],
-    'Food Dashboard': ['19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '33', '34', '38'],
+    'Masters': ['5', '6', '7', '17', '18', '9', '10', '11', '12', '32', '35', '36', '41'],
+    'Food Dashboard': ['19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '33', '34', '38', '39', '40', '42', '43'],
     'System': ['8', '13', '14', '15', '16', '37']
 };
 
@@ -573,9 +578,9 @@ function loadRoles(callback) {
                         REMARKS: item.REMARKS || 0,
                         USERS: item.USERS || 0,
                         ROLES: item.ROLES || 0,
-                        P3RFORMLOGS: item.P3RFORMLOGS || 0,
+                        P3RFORMLOGS: item.P3RFORMLOGS || item.FOODREQUEST || 0,
                         BREAKS: item.BREAKS || 0,
-                        STARTCOMPLETE: item.STARTCOMPLETE || 0,
+                        STARTCOMPLETE: item.STARTCOMPLETE || item.STARTCOMPLETE_TASK || 0,
                         CANCELTASK: item.CANCELTASK || 0,
                         EQUIPMENT: item.EQUIPMENT || 0,
                         DEPARTMENT: item.DEPARTMENT || 0,
@@ -598,7 +603,12 @@ function loadRoles(callback) {
                         SERVINGMASTER: item.SERVINGMASTER || 0,
                         AUDITLOG: item.AUDITLOG || 0,
                         QUALITY: item.QUALITY || 0,
-                        DIETITIANPREORDER: item.DIETITIANPREORDER || 0
+                        DIETITIANPREORDER: item.DIETITIANPREORDER || 0,
+                        DIETREPORT: item.DIETREPORT || 0,
+                        LIVEORDERS: item.LIVEORDERS || 0,
+                        ALLERGYMASTER: item.ALLERGYMASTER || 0,
+                        TRAYVERIFICATION: item.TRAYVERIFICATION || 0,
+                        MEALORDERLIST: item.MEALORDERLIST || 0
                     };
                 });
                 filterRoles();
@@ -652,7 +662,7 @@ function renderRolesTable(roles) {
             'HOME': 'Home', 'TRACK': 'Track', 'REPORTS': 'Reports', 'ROUTINE': 'Planner',
             'PORTER': 'Operative', 'TASKTYPE': 'Task Types', 'LOCATIONS': 'Location',
             'UPLOAD': 'Upload', 'GROUP': 'Group', 'REMARKS': 'Remarks', 'USERS': 'Users',
-            'ROLES': 'Roles', 'P3RFORMLOGS': 'Logs', 'BREAKS': 'Breaks',
+            'ROLES': 'Roles', 'P3RFORMLOGS': 'Logs / Food Request', 'BREAKS': 'Breaks',
             'STARTCOMPLETE': 'StartComplete', 'CANCELTASK': 'CancelTask',
             'EQUIPMENT': 'Equipment', 'DEPARTMENT': 'Dept', 'DIETTYPES': 'Diet Types',
             'MENUMASTER': 'Menu Master', 'PATIENT': 'Patient', 'KITCHEN': 'Kitchen',
@@ -660,8 +670,10 @@ function renderRolesTable(roles) {
             'DELIVERIES': 'Deliveries', 'DASHBOARD': 'Dashboard', 'USERMANAGEMENT': 'User Mgmt',
             'PATIENTSATISFACTION': 'Satisfaction', 'KITCHENORDERREPORT': 'Order Report',
             'MYSTATION': 'My Station', 'DELIVERYMASTER': 'Delivery Master', 'ASSEMBLER': 'Assembler',
-            'DISCHARGEFEEDBACK': 'Discharge Feedback', 'SERVINGMASTER': 'Serving Master',
-            'AUDITLOG': 'Audit Log', 'QUALITY': 'Quality', 'DIETITIANPREORDER': 'Dietitian Pre Order'
+            'DISCHARGEFEEDBACK': 'Feedback', 'SERVINGMASTER': 'Serving Master',
+            'AUDITLOG': 'Audit Log', 'QUALITY': 'Quality', 'DIETITIANPREORDER': 'Dietitian Pre Order',
+            'DIETREPORT': 'Diet Report', 'LIVEORDERS': 'Live Orders', 'ALLERGYMASTER': 'Allergy Master',
+            'TRAYVERIFICATION': 'Tray Verification', 'MEALORDERLIST': 'Meal Order List'
         };
 
         permissionList.forEach(function (perm) {

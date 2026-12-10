@@ -143,7 +143,6 @@
             <div class="main-screen-wrap">
                 <div class="main-screen-inner">
 
-                    <!-- Left Panel -->
                     <div class="screen-left-panel">
                         <div class="screen-left-sticky">
                             <div>
@@ -182,10 +181,20 @@
                                             <img src="../images/porter-master.png" alt="User Master"></span> User Master</a></li>
                                         <li class="current-menu-item"><a href="../Master/Roles.aspx"><span>
                                             <img src="../images/UserRole.png" alt="Role Master"></span> Role Master</a></li>
+                                        <li><a href="../Master/Equipment.aspx"><span>
+                                            <img src="../images/category-master.png" alt="Equipment Master"></span> Equipment Master</a></li>
                                         <li><a href="../Master/Locations.aspx"><span>
                                             <img src="../images/location.png" alt="Location Master"></span> Location Master</a></li>
                                         <li><a href="../Master/Department.aspx"><span>
                                             <img src="../images/location.png" alt="Department Master"></span> Department Master</a></li>
+                                        <li><a href="../Master/Group.aspx"><span>
+                                            <img src="../images/group-master.png" alt="Group Master"></span> Group Master</a></li>
+                                        <li><a href="../Master/Remarks.aspx"><span>
+                                            <img src="../images/memo.png" alt="Remarks Master"></span> Remarks Master</a></li>
+                                        <li><a href="../admin/bulk.aspx"><span>
+                                            <img src="../images/upload-task.png" alt="Upload Tasks"></span> Upload Tasks</a></li>
+                                        <li><a href="../RequestFood/FoodRequest.aspx"><span>
+                                            <img src="../images/priority.png" alt="Food Request"></span> Food Request</a></li>
                                         <li><a href="../FoodDashboard/PatientDietAssignment.aspx"><span>
                                             <img src="../images/PATIENTS.png" alt="Patient"></span> Patient</a></li>
                                         <li><a href="../FoodDashboard/DietTypeManagement.aspx"><span>
@@ -210,13 +219,32 @@
                                             <img src="../images/PatientSatisfaction.png" alt="PatientSatisfaction"></span> Patient Satisfaction</a></li>
                                         <li><a href="../FoodDashboard/KitchenOrderReport.aspx"><span>
                                             <img src="../images/KitchenOrderReport.png" alt="OrderReport"></span> Order Report</a></li>
+                                        <li><a href="../FoodDashboard/MyStation.aspx"><span>
+                                            <img src="../images/MyStation.png" alt="MyStation"></span> MyStation</a></li>
+                                        <li><a href="../FoodDashboard/DeliveryMaster.aspx"><span>
+                                            <img src="../images/DeliveryTrack.png" alt="Delivery Master"></span> Delivery Master</a></li>
+                                        <li><a href="../FoodDashboard/Assembler.aspx"><span>
+                                            <img src="../images/Assembler.png" alt="Assembler"></span> Assembler</a></li>
                                         <li><a href="../FoodDashboard/DischargeFeedback.aspx"><span>
                                             <img src="../images/DischargeFeedback.png" alt="Discharge Feedback"></span> Discharge Feedback</a></li>
                                         <li><a href="../FoodDashboard/ServingMaster.aspx"><span>
                                             <img src="../images/ServingMaster.png" alt="Serving Master"></span> Serving Master</a></li>
                                         <li><a href="../FoodDashboard/AuditLog.aspx"><span>
                                             <img src="../images/AuditLog.png" alt="Audit Log"></span> Audit Log</a></li>
-
+                                        <li><a href="../FoodDashboard/Quality.aspx"><span>
+                                            <img src="../images/Quality.png" alt="Quality"></span> Quality</a></li>
+                                        <li><a href="../FoodDashboard/DietitianPreOrder.aspx"><span>
+                                            <img src="../images/DietitianPreOrder.png" alt="Dietitian Pre Order"></span> Dietitian Pre Order</a></li>
+                                        <li><a href="../FoodDashboard/DietReport.aspx"><span>
+                                            <img src="../images/DietReport.png" alt="Diet Report"></span> Diet Report</a></li>
+                                        <li><a href="../FoodDashboard/LiveOrders.aspx"><span>
+                                            <img src="../images/LiveOrders.png" alt="Live Orders"></span> Live Orders</a></li>
+                                        <li><a href="../FoodDashboard/AllergyMaster.aspx"><span>
+                                            <img src="../images/Allergy.png" alt="Allergy Master"></span> Allergy Master</a></li>
+                                        <li><a href="../FoodDashboard/TrayVerification.aspx"><span>
+                                            <img src="../images/TrayVerification.png" alt="Tray Verification"></span> Tray Verification</a></li>
+                                        <li><a href="../FoodDashboard/MealOrderList.aspx"><span>
+                                            <img src="../images/MealOrderList.png" alt="Meal Order List"></span> Meal Order List</a></li>
                                     </ul>
                                 </div>
                             </div>
@@ -242,7 +270,6 @@
                         </div>
                     </div>
 
-                    <!-- Right Panel -->
                     <div class="screen-right-panel role-management-page">
 
                         <div class="modal fade" id="ModalChangepwd" tabindex="-1" aria-labelledby="reportsModalLabel" aria-hidden="true">

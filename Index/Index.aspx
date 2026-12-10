@@ -556,6 +556,55 @@
             //    }
             //});
 
+            var traczoTabsAutoHideTimer = null;
+
+            (function injectTraczoTabToggleStyles() {
+                if (document.getElementById('traczoTabToggleStyle')) return;
+                var style = document.createElement('style');
+                style.id = 'traczoTabToggleStyle';
+                style.textContent =
+                    '.traczo-tabs-shell { position: relative; margin-bottom: 14px; width: 100%; }' +
+                    '.btn-traczo-menu-toggle {' +
+                    'display: none; align-items: center; justify-content: center; gap: 8px;' +
+                    'height: 38px; padding: 0 14px; border-radius: 10px;' +
+                    'background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.25);' +
+                    'color: #ffffff; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);' +
+                    'transition: background 0.15s ease, transform 0.15s ease;' +
+                    '}' +
+                    '.btn-traczo-menu-toggle:hover { background: rgba(255, 255, 255, 0.26); }' +
+                    '.btn-traczo-menu-toggle .hamburger-lines {' +
+                    'display: inline-flex; flex-direction: column; justify-content: space-between;' +
+                    'width: 18px; height: 13px;' +
+                    '}' +
+                    '.btn-traczo-menu-toggle .hamburger-lines span {' +
+                    'display: block; width: 100%; height: 2px; border-radius: 2px; background: #ffffff;' +
+                    '}' +
+                    '.btn-traczo-menu-toggle .menu-toggle-label {' +
+                    'font-size: 12.5px; font-weight: 700; letter-spacing: 0.3px;' +
+                    '}' +
+                    '#allDashboardTabsRow.is-collapsed-on-traczo { display: none !important; }';
+                document.head.appendChild(style);
+            })();
+
+            function collapseTraczoTabs() {
+                var activeTabId = $('.dashboard-tab.active').attr('id');
+                if (activeTabId !== 'divTraczo') return;
+
+                $('#allDashboardTabsRow').addClass('is-collapsed-on-traczo');
+                $('#btnTraczoTabToggle').css('display', 'inline-flex');
+            }
+
+            function expandTraczoTabsWithAutoHide() {
+                clearTimeout(traczoTabsAutoHideTimer);
+
+                $('#btnTraczoTabToggle').hide();
+                $('#allDashboardTabsRow').removeClass('is-collapsed-on-traczo');
+
+                traczoTabsAutoHideTimer = setTimeout(function () {
+                    collapseTraczoTabs();
+                }, 5000);
+            }
+
             function setActiveTab(clickedElement) {
                 document.querySelectorAll('.dashboard-tab').forEach(tab => {
                     tab.classList.remove('active');
@@ -568,6 +617,14 @@
                 clickedElement.style.borderLeft = '4px solid white';
 
                 const tabId = clickedElement.id;
+
+                clearTimeout(traczoTabsAutoHideTimer);
+                if (tabId === 'divTraczo') {
+                    collapseTraczoTabs();
+                } else {
+                    $('#btnTraczoTabToggle').hide();
+                    $('#allDashboardTabsRow').removeClass('is-collapsed-on-traczo');
+                }
 
                 const titleElement = document.getElementById('dashboardMainTitle');
                 const titleMap = {
@@ -686,7 +743,7 @@
             });
 
             function roleWiseDashboard() {
-                var roleId = parseInt(sessionStorage.getItem("ROLE"));
+                var roleId = parseInt(sessionStorage.getItem("ROLE"), 10);
 
                 if (typeof destroyAllCharts === 'function') {
                     destroyAllCharts();
@@ -721,8 +778,43 @@
                 var topRowContainer = $("div[style*='margin-bottom: 12px; flex-wrap: wrap;']").first();
                 var bottomRowContainer = $("div[style*='margin-bottom: 20px; flex-wrap: wrap;']").first();
 
-                var allTabsContainer = $('<div style="display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;"></div>');
+                var $shell = $('#traczoTabsShell');
+                if (!$shell.length) {
+                    $shell = $('<div id="traczoTabsShell" class="traczo-tabs-shell"></div>');
+                    var $toggleBtn = $(
+                        '<button type="button" id="btnTraczoTabToggle" class="btn-traczo-menu-toggle" title="Show Dashboards">' +
+                        '<span class="hamburger-lines"><span></span><span></span><span></span></span>' +
+                        '<span class="menu-toggle-label">Dashboards</span>' +
+                        '</button>'
+                    );
+                    var $tabsRow = $('<div id="allDashboardTabsRow" style="display: flex; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;"></div>');
 
+                    $shell.append($toggleBtn).append($tabsRow);
+                    if (topRowContainer.length) {
+                        $shell.insertAfter(topRowContainer);
+                    }
+
+                    $toggleBtn.on('click', function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        expandTraczoTabsWithAutoHide();
+                    });
+
+                    $tabsRow.on('mouseenter', function () {
+                        if ($('.dashboard-tab.active').attr('id') === 'divTraczo') {
+                            clearTimeout(traczoTabsAutoHideTimer);
+                        }
+                    }).on('mouseleave', function () {
+                        if ($('.dashboard-tab.active').attr('id') === 'divTraczo' && !$('#allDashboardTabsRow').hasClass('is-collapsed-on-traczo')) {
+                            clearTimeout(traczoTabsAutoHideTimer);
+                            traczoTabsAutoHideTimer = setTimeout(function () {
+                                collapseTraczoTabs();
+                            }, 5000);
+                        }
+                    });
+                }
+
+                var allTabsContainer = $('#allDashboardTabsRow');
                 var visibleTabs = [];
 
                 $.each(tabs, function (key, tab) {
@@ -750,10 +842,8 @@
                     ];
                 }
 
-                topRowContainer.hide();
-                bottomRowContainer.hide();
-
-                allTabsContainer.insertAfter(topRowContainer);
+                if (topRowContainer.length) topRowContainer.hide();
+                if (bottomRowContainer.length) bottomRowContainer.hide();
 
                 visibleTabs.forEach(function (tab) {
                     tab.show();
@@ -776,6 +866,8 @@
                     if (traczoTab) {
                         setActiveTab(traczoTab);
                     }
+                } else if ($('.dashboard-tab.active').attr('id') === 'divTraczo') {
+                    collapseTraczoTabs();
                 }
 
                 const activeTab = document.querySelector('.dashboard-tab.active');
@@ -807,7 +899,6 @@
                     roleWiseDashboard();
                 }
             });
-
             function setIndexscreen(fromPorterIcon) {
                 var IsUser = $('#chkUserRequest').prop('checked');
 
@@ -1929,6 +2020,65 @@
             margin-top: 10px;
             border-top: 1px solid rgba(255, 255, 255, 0.1);
         }
+
+        /* Wrapper around the dashboard tabs + 3-line toggle */
+.traczo-tabs-shell {
+    position: relative;
+    margin-bottom: 14px;
+    width: 100%;
+}
+
+/* 3-line hamburger toggle button (shown only when Dial 50 Tasks is active & tabs are collapsed) */
+.btn-traczo-menu-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.btn-traczo-menu-toggle:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.btn-traczo-menu-toggle .hamburger-lines {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 18px;
+    height: 13px;
+}
+
+.btn-traczo-menu-toggle .hamburger-lines span {
+    display: block;
+    width: 100%;
+    height: 2px;
+    border-radius: 2px;
+    background: #ffffff;
+}
+
+.btn-traczo-menu-toggle .menu-toggle-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+/* Smooth collapse/expand state when on Dial 50 Tasks */
+#allDashboardTabsRow {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+#allDashboardTabsRow.is-collapsed-on-traczo {
+    display: none !important;
+}
     </style>
 </head>
 

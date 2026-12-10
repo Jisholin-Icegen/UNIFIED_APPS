@@ -16,15 +16,15 @@ function LoadWardList() {
         success: function (res) {
             $("#wardContainer").empty();
             $.each(res, function (i, item) {
-                var wardValue = "Ward " + item.WARDNAME + " - " + item.WARDTYPE;
+                var wardValue = "Ward " + item.WARDNAME + " - " + item.WARDTYPE;   
                 var html = '';
                 html += '<label class="ward-item">';
                 html += '<input type="checkbox" ';
                 html += 'class="ward-checkbox" ';
-                html += 'value="' + wardValue + '">';
+                html += 'value="' + wardValue + '">';                              
                 html += '<span>';
                 html += '<img src="../images/location.png" class="ward-icon" /> ';
-                html += wardValue;
+                html += wardValue;                                                 
                 html += '</span>';
                 html += '</label>';
                 $("#wardContainer").append(html);
@@ -32,7 +32,6 @@ function LoadWardList() {
         }
     });
 }
-
 function SubmitKitchen() {
     var kitchenName = $("#txtKitchenName").val();
     var kitchenCode = $("#txtKitchenCode").val();
@@ -233,8 +232,10 @@ function EditKitchen(kitchenId) {
                     success: function (wards) {
                         $("#wardContainer").empty();
                         $.each(wards, function (i, item) {
-                            var wardValue = "Ward " + item.WARDNAME + " - " + item.WARDTYPE;
-                            var checked = savedWards.indexOf(wardValue) !== -1 ? "checked" : "";
+                            var wardValue = item.WARDNAME;
+                            var checked = savedWards.some(function (w) {
+                                return w === wardValue || w === ("Ward " + wardValue + " - " + item.WARDTYPE);
+                            }) ? "checked" : "";
                             var html = '<label class="ward-item">' +
                                 '<input type="checkbox" class="ward-checkbox" value="' + wardValue + '" ' + checked + '>' +
                                 '<span><img src="../images/location.png" class="ward-icon" /> ' + wardValue + '</span>' +

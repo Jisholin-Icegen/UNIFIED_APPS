@@ -620,6 +620,37 @@ public partial class Index_Service_Service : System.Web.UI.Page
                 data = GetTrayVerificationList();
                 break;
 
+            case "VERIFYTRAYQUALITY":
+                data = VerifyTrayQuality();
+                break;
+            case "APPROVETRAYFORDELIVERY":
+                data = ApproveTrayForDelivery();
+                break;
+
+            case "GETWARDMASTER":
+                data = GetWardMaster();
+                break;
+
+            case "INSERTWARDMASTER":
+                data = InsertWardMaster();
+                break;
+
+            case "UPDATEWARDMASTER":
+                data = UpdateWardMaster();
+                break;
+
+            case "DELETEWARDMASTER":
+                data = DeleteWardMaster();
+                break;
+
+            case "GETFLOORSFORWARD":
+                data = GetFloorsForWard();
+                break;
+
+            case "GETLOCATIONSFORWARD":
+                data = GetLocationsForWard();
+                break;
+
         }
         //data = getRecords();
         ResponseWrite(data);
@@ -682,8 +713,24 @@ public partial class Index_Service_Service : System.Web.UI.Page
         string planDate = string.IsNullOrEmpty(Request.QueryString["PLANDATE"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["PLANDATE"]);
         string dietType = string.IsNullOrEmpty(Request.QueryString["DIETTYPE"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["DIETTYPE"]);
         string servingType = string.IsNullOrEmpty(Request.QueryString["SERVINGTYPE"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["SERVINGTYPE"]);
+        string cutoffTime = string.IsNullOrEmpty(Request.QueryString["CUTOFFTIME"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["CUTOFFTIME"]);
+        string menuChoices = string.IsNullOrEmpty(Request.QueryString["MENUCHOICES"]) ? "GROUP" : AESEncrytDecry.DecryptStringAES(Request.QueryString["MENUCHOICES"]);
+        string menuAddOns = string.IsNullOrEmpty(Request.QueryString["MENUADDONS"]) ? "SEPARATE" : AESEncrytDecry.DecryptStringAES(Request.QueryString["MENUADDONS"]);
+        string hideDietBreakdown = string.IsNullOrEmpty(Request.QueryString["HIDEDIETBREAKDOWN"]) ? "NO" : AESEncrytDecry.DecryptStringAES(Request.QueryString["HIDEDIETBREAKDOWN"]);
+        string kitchenId = string.IsNullOrEmpty(Request.QueryString["KITCHENID"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["KITCHENID"]);
+        string excludeDischarged = string.IsNullOrEmpty(Request.QueryString["EXCLUDEDISCHARGED"]) ? "0" : AESEncrytDecry.DecryptStringAES(Request.QueryString["EXCLUDEDISCHARGED"]);
 
-        DataTable dt = DataAccess.GetKitchenOrderReport(planDate, dietType, servingType);
+        DataTable dt = DataAccess.GetKitchenOrderReport(
+            planDate,
+            dietType,
+            servingType,
+            cutoffTime,
+            menuChoices,
+            menuAddOns,
+            hideDietBreakdown,
+            kitchenId,
+            excludeDischarged
+        );
         ds.Tables.Add(dt);
         return ds;
     }
@@ -726,6 +773,91 @@ public partial class Index_Service_Service : System.Web.UI.Page
     {
         DataSet ds = new DataSet();
         DataTable dt = DataAccess.GetTrayVerificationList();
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet VerifyTrayQuality()
+    {
+        DataSet ds = new DataSet();
+        string orderId = string.IsNullOrEmpty(Request.QueryString["ORDERID"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ORDERID"]);
+        string isVerified = string.IsNullOrEmpty(Request.QueryString["ISVERIFIED"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ISVERIFIED"]);
+        string updatedBy = string.IsNullOrEmpty(Request.QueryString["UPDATEDBY"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["UPDATEDBY"]);
+        DataTable dt = DataAccess.VerifyTrayQuality(orderId, isVerified, updatedBy);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet ApproveTrayForDelivery()
+    {
+        DataSet ds = new DataSet();
+        string orderId = string.IsNullOrEmpty(Request.QueryString["ORDERID"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ORDERID"]);
+        string updatedBy = string.IsNullOrEmpty(Request.QueryString["UPDATEDBY"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["UPDATEDBY"]);
+        DataTable dt = DataAccess.ApproveTrayForDelivery(orderId, updatedBy);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet GetWardMaster()
+    {
+        DataSet ds = new DataSet();
+        string id = string.IsNullOrEmpty(Request.QueryString["ID"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ID"]);
+        string isActive = string.IsNullOrEmpty(Request.QueryString["ISACTIVE"]) ? "1" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ISACTIVE"]);
+        DataTable dt = DataAccess.GetWardMaster(id, isActive);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet InsertWardMaster()
+    {
+        DataSet ds = new DataSet();
+        string wardName = string.IsNullOrEmpty(Request.QueryString["WARDNAME"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["WARDNAME"]);
+        string wardType = string.IsNullOrEmpty(Request.QueryString["WARDTYPE"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["WARDTYPE"]);
+        string wardCode = string.IsNullOrEmpty(Request.QueryString["WARDCODE"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["WARDCODE"]);
+        string floorIds = string.IsNullOrEmpty(Request.QueryString["FLOORIDS"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["FLOORIDS"]);
+        string locationIds = string.IsNullOrEmpty(Request.QueryString["LOCATIONIDS"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["LOCATIONIDS"]);
+        string isActive = string.IsNullOrEmpty(Request.QueryString["ISACTIVE"]) ? "1" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ISACTIVE"]);
+        DataTable dt = DataAccess.InsertWardMaster(wardName, wardType, wardCode, floorIds, locationIds, isActive);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet UpdateWardMaster()
+    {
+        DataSet ds = new DataSet();
+        string id = string.IsNullOrEmpty(Request.QueryString["ID"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ID"]);
+        string wardName = string.IsNullOrEmpty(Request.QueryString["WARDNAME"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["WARDNAME"]);
+        string wardType = string.IsNullOrEmpty(Request.QueryString["WARDTYPE"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["WARDTYPE"]);
+        string wardCode = string.IsNullOrEmpty(Request.QueryString["WARDCODE"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["WARDCODE"]);
+        string floorIds = string.IsNullOrEmpty(Request.QueryString["FLOORIDS"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["FLOORIDS"]);
+        string locationIds = string.IsNullOrEmpty(Request.QueryString["LOCATIONIDS"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["LOCATIONIDS"]);
+        string isActive = string.IsNullOrEmpty(Request.QueryString["ISACTIVE"]) ? "1" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ISACTIVE"]);
+        DataTable dt = DataAccess.UpdateWardMaster(id, wardName, wardType, wardCode, floorIds, locationIds, isActive);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet DeleteWardMaster()
+    {
+        DataSet ds = new DataSet();
+        string id = string.IsNullOrEmpty(Request.QueryString["ID"]) ? "" : AESEncrytDecry.DecryptStringAES(Request.QueryString["ID"]);
+        DataTable dt = DataAccess.DeleteWardMaster(id);
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet GetFloorsForWard()
+    {
+        DataSet ds = new DataSet();
+        DataTable dt = DataAccess.GetFloorsForWard();
+        ds.Tables.Add(dt);
+        return ds;
+    }
+
+    private DataSet GetLocationsForWard()
+    {
+        DataSet ds = new DataSet();
+        DataTable dt = DataAccess.GetLocationsForWard();
         ds.Tables.Add(dt);
         return ds;
     }
